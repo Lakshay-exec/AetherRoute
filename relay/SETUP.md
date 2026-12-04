@@ -18,7 +18,7 @@ Set the result as `TUNNEL_KEY` in your hosting dashboard and enter the same valu
 
 1. In Render, choose **New → Web Service → Public Git Repository**. Paste `https://github.com/Lakshay-exec/AetherRoute` and click **Connect**.
 2. Select branch `main` and set **Root Directory** to `relay`. Set the runtime to Node, the build command to `npm install`, the start command to `npm start`, and the health-check path to `/health`.
-3. Add `TUNNEL_KEY` under **Environment** and deploy. Open the service’s HTTPS URL with `/health` appended and check that it returns `ok`.
+3. Add an environment variable named exactly `TUNNEL_KEY` and set its value to a new random secret. To use Render’s free compute plan, choose **Free** with 0.1 CPU and 512 MB RAM before deploying. Free instances can sleep. Open the service’s HTTPS URL with `/health` appended and check that it returns `ok`.
 4. Copy the base `https://…onrender.com` URL into AetherRoute. Use **Manual Deploy** when you want to pull an update to the relay.
 
 [Render deployment](https://render.com/docs/deploy-node-express-app) · [Environment variables](https://render.com/docs/configure-environment-variables)
@@ -39,8 +39,9 @@ Run `npm install` and `npm start` using Node.js 22 or newer, with `TUNNEL_KEY` s
 ## Connect an app
 
 1. In AetherRoute, select **Wi-Fi Only → Tetherless relay**. Enable it and enter the relay’s base HTTPS URL and `TUNNEL_KEY`. The Personal build saves these settings for the current Windows account, using Windows encryption for the key.
-2. Click **Activate Routing**. Set the supported app’s HTTP proxy to `127.0.0.1:18775`. The relay accepts HTTPS CONNECT connections to the gaming domains and ports listed in `server.js`. A `502` from the local proxy can mean the relay is unreachable, rejected the key or target, or could not reach the destination.
-3. Use **Restore Network** when finished. AetherRoute stops its local proxy. Remove the proxy address from the other app when you want that app to connect directly.
+2. Click **Test key**. Version 7.7 verifies your credentials against `/check` before saving an enabled relay or changing network routes. If an existing service lacks this endpoint, use **Manual Deploy → Deploy latest commit** in Render. A successful check confirms authentication.
+3. Click **Activate Routing**. **LOCAL TCP PROXY READY** means AetherRoute started a loopback listener on `127.0.0.1:18775`. It does not change your system proxy settings or confirm any game traffic. Only supported apps explicitly configured to use an HTTP proxy can use it. The relay accepts HTTPS CONNECT for the approved destinations listed in `server.js`.
+4. Click **Deactivate Routing** when finished. AetherRoute stops its local proxy and restores routing settings while leaving the window open.
 
 In-game voice comms are unsupported through the TCP-only relay. Apps that ignore HTTP proxy settings, including some native game clients, won’t use this route. A `/health` response verifies the service is running. Test a proxy-aware app separately to verify the tunnel. Use this feature on networks and services where you’re authorized to relay traffic.
 

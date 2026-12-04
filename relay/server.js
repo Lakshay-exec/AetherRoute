@@ -23,6 +23,11 @@ const ports = new Set([443, 5223, 27015, 27016, 27017, 27018, 27019, 27020]);
 const bufferLimit = 256 * 1024;
 let active = 0;
 
+function hasValidKey(request) {
+  const authorization = Buffer.from(request.headers.authorization || "");
+  return authorization.length === expected.length && timingSafeEqual(authorization, expected);
+}
+
 function isPublicIpv4(address) {
   const [a, b, c] = address.split(".").map(Number);
   return a > 0 && a < 224 && a !== 10 && a !== 127 &&
@@ -38,6 +43,11 @@ const server = http.createServer((req, res) => {
   if (req.method === "GET" && req.url === "/health") {
     res.writeHead(200, { "Content-Type": "text/plain" });
     res.end("ok");
+  } else if (req.method === "GET" && req.url === "/check") {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-AetherRelay-Check", "1");
+    res.writeHead(hasValidKey(req) ? 204 : 401);
+    res.end();
   } else {
     res.writeHead(404);
     res.end();
@@ -47,7 +57,6 @@ const wss = new WebSocketServer({ noServer: true, maxPayload: 16384, perMessageD
 
 server.on("upgrade", (request, socket, head) => {
   const reject = (status) => socket.end("HTTP/1.1 " + status + "\r\nConnection: close\r\n\r\n");
-  const authorization = Buffer.from(request.headers.authorization || "");
   let url;
   try {
     url = new URL(request.url, "http://localhost");
@@ -57,8 +66,7 @@ server.on("upgrade", (request, socket, head) => {
   }
   const host = (url.searchParams.get("host") || "").toLowerCase().replace(/\.$/, "");
   const port = Number(url.searchParams.get("port"));
-  if (url.pathname !== "/tunnel" || authorization.length !== expected.length ||
-      !timingSafeEqual(authorization, expected) || !ports.has(port) ||
+  if (url.pathname !== "/tunnel" || !hasValidKey(request) || !ports.has(port) ||
       !/^[a-z0-9.-]+$/.test(host) ||
       !domains.some(domain => host === domain || host.endsWith("." + domain))) {
     reject("403 Forbidden");
