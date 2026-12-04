@@ -1,0 +1,14 @@
+{
+  "name": "aetherroute-relay",
+  "version": "7.5.0",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
