@@ -1409,34 +1409,13 @@ function Start-RelayKeyCheck($profileToSave) {
         $RelayIssue.Text = if ($profileToSave) { "Settings saved, but relay details need fixing: $message" } else { $message };
         return;
     }
-    $runspace = $null;
-    $ps = $null;
+    $check = $null;
     try {
-        $runspace = [System.Management.Automation.Runspaces.RunspaceFactory]::CreateRunspace();
-        $runspace.ApartmentState = [System.Threading.ApartmentState]::MTA;
-        $runspace.ThreadOptions = [System.Management.Automation.Runspaces.PSThreadOptions]::ReuseThread;
-        $runspace.Open();
-        $ps = [PowerShell]::Create();
-        $ps.Runspace = $runspace;
-        [void]$ps.AddScript({
-            param($address, $workerAddress, $key)
-            $workerFailure = "";
-            $renderFailure = "";
-            if ($workerAddress) {
-                try { [AetherRelayProxy]::VerifyWorker($workerAddress, $key); }
-                catch { $workerFailure = $_.Exception.GetBaseException().Message; }
-            }
-            try { [AetherRelayProxy]::VerifyCredentials($address, $key); }
-            catch { $renderFailure = $_.Exception.GetBaseException().Message; }
-            [pscustomobject]@{ RenderFailure = $renderFailure; WorkerFailure = $workerFailure }
-        }).AddArgument($address).AddArgument($workerAddress).AddArgument($key);
-        $handle = $ps.BeginInvoke();
-        $script:relayCheck = @{ PowerShell = $ps; Runspace = $runspace; Handle = $handle; Profile = $profileToSave; Secret = $key };
+        $check = [AetherRelayCredentialCheck]::new($address, $workerAddress, $key);
+        $script:relayCheck = @{ Check = $check; Profile = $profileToSave; Secret = $key };
         Set-RelayCheckPending $true;
         $RelayIssue.Text = "Checking key. A sleeping Render service may take a minute to start...";
     } catch {
-        if ($ps) { $ps.Dispose(); }
-        if ($runspace) { try { $runspace.Close(); } catch {}; $runspace.Dispose(); }
         $message = $_.Exception.GetBaseException().Message;
         if ($key) { $message = $message.Replace($key, "[hidden]"); }
         $RelayIssue.Text = if ($profileToSave) { "Settings saved, but the key check could not start: $message" } else { "Could not start the key check: $message" };
@@ -1445,22 +1424,16 @@ function Start-RelayKeyCheck($profileToSave) {
 
 function Complete-RelayKeyCheck {
     $job = $script:relayCheck;
-    if (-not $job -or -not $job.Handle.IsCompleted) { return; }
-    $check = $null;
+    if (-not $job -or -not $job.Check.IsCompleted) { return; }
+    $check = $job.Check;
     $failure = "";
-    try {
-        $outputs = @($job.PowerShell.EndInvoke($job.Handle));
-        $check = $outputs | Where-Object { $null -ne $_.PSObject.Properties["RenderFailure"] } | Select-Object -Last 1;
-        if (-not $check) { throw "The background key check returned no result."; }
-    }
+    try { $check.Complete(); }
     catch {
         $message = $_.Exception.GetBaseException().Message;
         if ($job.Secret) { $message = $message.Replace($job.Secret, "[hidden]"); }
         $failure = "Key check could not complete: $message";
     }
     finally {
-        $job.PowerShell.Dispose();
-        if ($job.Runspace) { try { $job.Runspace.Close(); } catch {}; $job.Runspace.Dispose(); }
         $script:relayCheck = $null;
         Set-RelayCheckPending $false;
     }

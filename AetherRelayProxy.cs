@@ -403,3 +403,41 @@ public sealed class AetherRelayProxy : IDisposable
         listener.Stop();
     }
 }
+
+public sealed class AetherRelayCredentialCheck
+{
+    private readonly string address;
+    private readonly string workerAddress;
+    private readonly string secret;
+    private readonly Task completion;
+
+    public string RenderFailure { get; private set; }
+    public string WorkerFailure { get; private set; }
+    public bool IsCompleted { get { return completion.IsCompleted; } }
+
+    public AetherRelayCredentialCheck(string renderAddress, string cloudflareAddress, string relaySecret)
+    {
+        address = renderAddress;
+        workerAddress = cloudflareAddress;
+        secret = relaySecret;
+        completion = Task.Run((Action)Run);
+    }
+
+    private void Run()
+    {
+        RenderFailure = String.Empty;
+        WorkerFailure = String.Empty;
+        if (!String.IsNullOrWhiteSpace(workerAddress))
+        {
+            try { AetherRelayProxy.VerifyWorker(workerAddress, secret); }
+            catch (Exception error) { WorkerFailure = error.GetBaseException().Message; }
+        }
+        try { AetherRelayProxy.VerifyCredentials(address, secret); }
+        catch (Exception error) { RenderFailure = error.GetBaseException().Message; }
+    }
+
+    public void Complete()
+    {
+        completion.GetAwaiter().GetResult();
+    }
+}
