@@ -256,6 +256,9 @@ if (-not ("AetherTransparentRelay" -as [type])) {
                         <TextBlock Text="V7" Foreground="#E0F2FE" FontFamily="Consolas" FontWeight="Bold" FontSize="10" Effect="{StaticResource TextLegibilityShadow}"/>
                     </Border>
                 </StackPanel>
+                <Button x:Name="BtnHelpPrompt" Content="Help" Style="{StaticResource GlassRectBtn}"
+                        MinWidth="58" Height="27" Padding="10,4" HorizontalAlignment="Right"
+                        ToolTip="Copy a complete AetherRoute support prompt for your AI assistant"/>
             </Grid>
 
             <!-- Broad 2-Column Content Area -->
@@ -284,7 +287,7 @@ if (-not ("AetherTransparentRelay" -as [type])) {
 
                     <Button x:Name="BtnTetherless" Content="Tetherless relay · Off" Visibility="Collapsed"
                             Style="{StaticResource GlassRectBtn}" Margin="0,0,0,8" Padding="10,4"
-                            HorizontalAlignment="Left" ToolTip="TCP relay only. UDP voice remains direct."/>
+                            HorizontalAlignment="Left" ToolTip="Open relay settings. Activate routing on the main screen to start; voice UDP stays on Wi-Fi."/>
 
                     <!-- Link Benchmark Header -->
                     <Grid Margin="0,0,0,8">
@@ -428,8 +431,15 @@ if (-not ("AetherTransparentRelay" -as [type])) {
                                 <PasswordBox x:Name="RelaySecret" Background="Transparent" BorderThickness="0" Foreground="White"
                                              CaretBrush="White" Padding="9,6"/>
                             </Border>
-                            <TextBlock Text="Wi-Fi relay mode redirects DNS for routed hostnames to a local TLS listener and carries their TCP streams through Render or Cloudflare. It does not change the Windows HTTP proxy and does not tunnel UDP gameplay or voice. DNS settings are restored when routing stops. Save keeps your relay details even if a key check fails."
-                                       TextWrapping="Wrap" Foreground="#E2E8F0" Margin="0,8,0,4"/>
+                            <TextBlock Text="No Windows HTTP proxy is set. The relay temporarily redirects Wi-Fi DNS for listed hostnames and carries matching TCP connections over Render or Cloudflare. Your previous DNS settings are restored when routing stops."
+                                       TextWrapping="Wrap" Foreground="#E2E8F0" Margin="0,8,0,6"/>
+                            <Border Background="#33F59E0B" BorderBrush="#88FBBF24" BorderThickness="1" CornerRadius="8" Padding="9,7" Margin="0,0,0,7">
+                                <StackPanel>
+                                    <TextBlock Text="Voice chat limitation" Foreground="#FDE68A" FontWeight="SemiBold" Margin="0,0,0,3"/>
+                                    <TextBlock Text="Tetherless relay carries TCP only. Valorant voice uses UDP, so Wi-Fi Only relay does not tunnel voice or fix UDP blocked by Wi-Fi. Voice stays on the normal Wi-Fi path. Split Route handles detected game UDP separately, but voice is not guaranteed."
+                                               TextWrapping="Wrap" Foreground="#FEF3C7"/>
+                                </StackPanel>
+                            </Border>
                             <TextBlock Text="Custom game hostnames and direct CDN bypasses can be set below. Apps use normal DNS/TLS; no app proxy setting is required. Browser Secure DNS can bypass local DNS routing."
                                        TextWrapping="Wrap" Foreground="#FDE68A"/>
                             <Button x:Name="BtnCustomDomains" Content="Custom game domains…" Style="{StaticResource GlassRectBtn}"
@@ -525,6 +535,7 @@ $TitleBar         = $window.FindName("TitleBar");
 $BtnDotClose      = $window.FindName("BtnDotClose");
 $BtnDotMin        = $window.FindName("BtnDotMin");
 $BtnDotBench      = $window.FindName("BtnDotBench");
+$BtnHelpPrompt    = $window.FindName("BtnHelpPrompt");
 $BtnModeSplit     = $window.FindName("BtnModeSplit");
 $BtnModeWifi      = $window.FindName("BtnModeWifi");
 $BtnTetherless    = $window.FindName("BtnTetherless");
@@ -1053,6 +1064,7 @@ $BtnDotMin.Add_Click({
     $notifyIcon.Visible = $true;
 });
 $BtnDotBench.Add_Click({ Start-LinkBenchmark; });
+$BtnHelpPrompt.Add_Click({ Show-AppHelpDialog; });
 
 $BtnModeSplit.Add_Click({ Select-RoutingMode "Split"; });
 $BtnModeWifi.Add_Click({ Select-RoutingMode "WiFi"; });
@@ -1170,6 +1182,125 @@ function Set-CustomGamePrompt {
 Find official DNS hostnames for $name used for login, matchmaking, lobby, and other small TCP services. Use publisher documentation or trustworthy network documentation. Return only exact hostnames, one per line, with no headings, markdown, URLs, ports, IP addresses, wildcards, CDN/patch/download hosts, or guesses. Only include hosts likely to use TCP ports 80, 443, or 5223. Do not include real-time UDP gameplay or voice media; those stay direct. Verify every hostname before listing it.
 "@;
     return $prompt.Trim();
+}
+
+function Show-AppHelpDialog {
+    $prompt = @"
+You are my AetherRoute V7 support assistant. Explain things in simple, clear steps and help me understand or troubleshoot the app. Ask one short question at a time when you need more information. Never ask me to paste a relay key, password, or other secret. If I share logs, remind me to redact keys and personal information.
+
+WHAT THE MODES DO
+- Split Route (tethered): requires both Wi-Fi and Ethernet/USB tethering. Ethernet/USB is the default route. AetherRoute watches UDP endpoints used by VALORANT, CS2, and eFootball, then adds a route for detected game server IPs through Wi-Fi. It is not a full VPN. Other traffic uses the selected default route. Voice uses UDP and is not separately guaranteed; it may follow a detected game-server route if it shares that IP.
+- Wi-Fi Only: uses Wi-Fi as the normal internet connection. If Tetherless relay is enabled, selected hostnames are redirected by temporary local DNS/TCP listeners and carried over Render or Cloudflare. Windows HTTP proxy settings are not changed. The relay carries TCP ports 80, 443, and 5223 only. UDP gameplay and voice stay on the Wi-Fi path.
+- Ethernet Only: uses Ethernet/USB as the normal internet route.
+
+CURRENT ROUTING DEFAULTS
+- Riot/Valorant TCP hostnames: Render first, then Cloudflare if Render is unavailable.
+- Steam web/service hostnames: Cloudflare only, to conserve Render bandwidth.
+- Chess.com: direct over Wi-Fi because these relay endpoints reject its destination.
+- Custom game hostnames: Render first. Direct/CDN hostnames take priority and stay on the normal connection.
+- DNS-over-HTTPS/Secure DNS can bypass the local DNS routing. Voice chat is UDP, so adding voice hostnames to the relay lists does not tunnel voice.
+
+FIRST STEPS
+1. Run AetherRoute as administrator.
+2. Use Test Links to check the available network adapters.
+3. Choose the mode that matches my setup. Split Route needs Wi-Fi plus Ethernet/USB; Wi-Fi Only does not need tethering.
+4. For Wi-Fi Only relay, open Tetherless relay, enable it, enter my Render URL, optional Cloudflare Worker URL, and the same TUNNEL_KEY configured on both services. Use Test key, then Save.
+5. Return to the main screen and Activate Routing. Deactivate Routing or Restore Network & Exit to restore the previous route/DNS settings.
+
+TROUBLESHOOTING
+- A successful key check only proves the service accepted the key. It does not prove that every destination host can be reached.
+- If a game or site fails, ask which mode I selected, whether the relay is enabled, and what the latest relevant log lines say. Explain the log and give the next check.
+- For a new game, tell me to open Custom game domains, enter the game name, copy its research prompt to an AI agent, verify the returned hostnames, then save exact hostnames only. Keep downloads/CDNs and UDP voice/gameplay direct.
+- Be honest about limitations. Do not claim a game, matchmaking, or voice works unless the relevant connection was actually tested.
+
+MY QUESTION OR ISSUE:
+[Write your question here.]
+"@;
+
+    $helpWindow = [Windows.Markup.XamlReader]::Parse(@'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="AetherRoute help" Width="700" Height="650" MinWidth="620" MinHeight="560"
+        WindowStartupLocation="CenterOwner" WindowStyle="None" ResizeMode="CanResize"
+        AllowsTransparency="True" Background="Transparent" Foreground="#F8FAFC"
+        FontFamily="Segoe UI" ShowInTaskbar="False">
+    <Border CornerRadius="18" Background="#111827" BorderBrush="#4EFFFFFF" BorderThickness="1"
+            Padding="18">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <DockPanel x:Name="HelpHeader" Grid.Row="0" Margin="0,0,0,10">
+                <Button x:Name="HelpCloseTop" Content="×" Width="28" Height="28" DockPanel.Dock="Right"
+                        Background="#FF5F57" Foreground="#3B1111" BorderThickness="0"/>
+                <TextBlock Text="AetherRoute V7 help" FontSize="19" FontWeight="SemiBold"
+                           VerticalAlignment="Center"/>
+            </DockPanel>
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel>
+                    <TextBlock Text="Quick guide" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                    <Border Background="#1FFFFFFF" BorderBrush="#33FFFFFF" BorderThickness="1"
+                            CornerRadius="10" Padding="10" Margin="0,0,0,8">
+                        <StackPanel>
+                            <TextBlock Text="Split Route · tethered" FontWeight="SemiBold" Foreground="#7DD3FC"/>
+                            <TextBlock Text="Needs Wi-Fi and Ethernet/USB. USB is the default route; detected UDP game-server IPs for Valorant, CS2, and eFootball are routed through Wi-Fi." TextWrapping="Wrap" Margin="0,2,0,8"/>
+                            <TextBlock Text="Wi-Fi Only · tetherless" FontWeight="SemiBold" Foreground="#7DD3FC"/>
+                            <TextBlock Text="Wi-Fi stays the normal connection. Optional relay sends selected TCP hostnames through Render or Cloudflare. It does not set a Windows proxy and does not tunnel UDP." TextWrapping="Wrap" Margin="0,2,0,8"/>
+                            <TextBlock Text="Ethernet Only" FontWeight="SemiBold" Foreground="#7DD3FC"/>
+                            <TextBlock Text="Uses Ethernet/USB as the normal internet route." TextWrapping="Wrap" Margin="0,2,0,8"/>
+                            <Border Background="#33F59E0B" BorderBrush="#88FBBF24" BorderThickness="1" CornerRadius="7" Padding="8">
+                                <TextBlock Text="Voice warning: Tetherless relay only carries TCP. Valorant voice uses UDP and remains on Wi-Fi in Wi-Fi Only mode; this relay cannot fix blocked Wi-Fi voice. Split Route may carry game UDP over Wi-Fi, but voice is not guaranteed." TextWrapping="Wrap" Foreground="#FEF3C7"/>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Text="Copy this prompt into your AI chat, then ask your question" FontSize="14"
+                               FontWeight="SemiBold" Margin="0,2,0,6"/>
+                    <TextBox x:Name="HelpPromptText" Height="280" IsReadOnly="True" AcceptsReturn="True"
+                             TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                             Background="#0B1220" Foreground="#E2E8F0" BorderBrush="#55657A"
+                             Padding="10" FontFamily="Consolas" FontSize="11"/>
+                </StackPanel>
+            </ScrollViewer>
+            <Grid Grid.Row="2" Margin="0,10,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="HelpCopyStatus" Grid.Column="0" Text="" Foreground="#A7F3D0"
+                           VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <Button x:Name="HelpCopyButton" Content="Copy full prompt" Padding="12,6" Margin="0,0,7,0"
+                            Background="#197EAE" Foreground="White" BorderBrush="#3387C8"/>
+                    <Button x:Name="HelpCloseButton" Content="Close" Padding="12,6"
+                            Background="#293548" Foreground="White" BorderBrush="#55657A"/>
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>
+'@);
+    $helpWindow.Owner = $window;
+    $script:appHelpDialog = $helpWindow;
+    $script:appHelpPrompt = $prompt.Trim();
+    $helpWindow.FindName("HelpPromptText").Text = $script:appHelpPrompt;
+    $helpWindow.FindName("HelpCopyButton").Add_Click({
+        try {
+            [System.Windows.Clipboard]::SetText($script:appHelpPrompt);
+            $script:appHelpDialog.FindName("HelpCopyStatus").Text = "Copied. Paste it into your AI chat, then ask your question.";
+        } catch {
+            $script:appHelpDialog.FindName("HelpCopyStatus").Text = "Clipboard is busy. Select the prompt above and copy it manually.";
+        }
+    });
+    $closeHelp = { $script:appHelpDialog.Close(); };
+    $helpWindow.FindName("HelpCloseButton").Add_Click($closeHelp);
+    $helpWindow.FindName("HelpCloseTop").Add_Click($closeHelp);
+    $helpWindow.Add_PreviewKeyDown({ if ($_.Key -eq [System.Windows.Input.Key]::Escape) { $_.Handled = $true; $script:appHelpDialog.Close(); } });
+    $helpWindow.FindName("HelpHeader").Add_MouseLeftButtonDown({ if ($_.OriginalSource -isnot [System.Windows.Controls.Button]) { $script:appHelpDialog.DragMove(); } });
+    [void]$helpWindow.ShowDialog();
+    $script:appHelpDialog = $null;
+    $script:appHelpPrompt = $null;
 }
 
 function Show-CustomDomainsDialog {

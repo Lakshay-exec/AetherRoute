@@ -15,6 +15,24 @@ In Wi-Fi-only relay mode, AetherRoute points the selected Wi-Fi adapter's IPv4 D
 
 Chess.com's hostnames stay direct. The current Render endpoint returns HTTP 403 for its TLS destinations, and the Cloudflare Worker returns HTTP 502, so routing Chess.com through either relay prevents its persistent matchmaking connection. This route relies on the normal Wi-Fi path for Chess.com.
 
+## Choose a routing mode
+
+| Mode | What it does | When to use it |
+| --- | --- | --- |
+| Split Route (tethered) | Requires Wi-Fi plus Ethernet/USB tethering. Ethernet/USB is the default route; AetherRoute detects UDP server endpoints from Valorant, CS2, and eFootball, then adds a route for those server IPs through Wi-Fi. | Use when you want the tethered link for normal traffic and detected game servers on Wi-Fi. |
+| Wi-Fi Only | Uses Wi-Fi for normal traffic. With Tetherless relay enabled, listed hostnames' TCP connections use Render or Cloudflare. The Windows HTTP proxy is not changed. | Use without USB tethering for configured TCP services. |
+| Ethernet Only | Uses Ethernet/USB as the default route. | Use when Ethernet/USB should carry all normal traffic. |
+
+Tetherless relaying carries TCP ports 80, 443, and 5223. It does not tunnel UDP gameplay or voice. Valorant voice uses UDP, so the Wi-Fi-only relay cannot fix voice traffic blocked on Wi-Fi. Split Route's detected game UDP routes may also carry voice if it shares a game server IP, but that is not guaranteed. Downloads, CDNs, direct-list entries, and Chess.com stay on the regular connection. Secure DNS/DoH can bypass local DNS routing.
+
+## Get help from an AI assistant
+
+Click **Help** in the top-right of AetherRoute, then **Copy full prompt**. Paste it into your AI chat and add your question. The prompt explains each mode, the current relay map, setup steps, limitations, and safe troubleshooting. Never paste your `TUNNEL_KEY` or relay profile into an AI chat.
+
+The same prompt is available as [`AetherRoute_V7_SUPPORT_PROMPT.txt`](AetherRoute_V7_SUPPORT_PROMPT.txt) for copying from the release bundle.
+
+For relay setup, choose **Wi-Fi Only → Tetherless relay**, enable it, enter the Render URL, optional Cloudflare Worker URL, and the same `TUNNEL_KEY` configured on both services. Click **Test key**, then **Save**. Return to the main screen and activate routing. Deactivation restores the saved DNS settings.
+
 ## Build and run
 
 Run `AetherRoute_V7.exe` as administrator. The app uses the data files beside the executable; keep `domains.txt`, `direct-domains.txt`, `render-only-domains.txt`, and `cloudflare-only-domains.txt` with it.
