@@ -1,33 +1,54 @@
-# ⚡ AetherRoute v6.1 (Active Watchdog Edition)
+# AetherRoute V7
 
-[![Download Latest Release](https://img.shields.io/github/v/release/Lakshay-exec/AetherRoute?style=for-the-badge&logo=github)](https://github.com/Lakshay-exec/AetherRoute/releases/latest)
+A Windows split-routing app with Wi-Fi-only dual relays, an HTTP CONNECT proxy, a Render setup guide, and a custom-game hostname dialog.
 
-AetherRoute is a dual-interface split-tunneling utility designed to optimize UDP packet latency, eliminate Wi-Fi packet loss spikes, and bypass strict captive-portal firewalls (Fortinet, Sophos, Cyberoam). 
+## What V7 does
 
-By inverting Windows TCP/IP adapter metrics, AetherRoute pushes lightweight authentication and VoIP traffic over a secondary mobile USB tether while binding heavy match-server UDP packets directly to the local Wi-Fi backbone.
+- Sends configured game TCP hostnames through Render first. Other proxy-aware TCP connections use the Cloudflare Worker when configured.
+- Sends `chess.com` and `chesscomfiles.com` through Render only. It skips Cloudflare for these hosts because the Worker cannot connect to Cloudflare-fronted destinations. `hcaptcha.com` stays direct.
+- Keeps bulk patch/CDN hosts and UDP traffic direct. Game voice and other UDP services are not tunneled.
+- Lets you copy a research prompt for your AI agent, then validate and save the exact hostnames it returns.
+- Encrypts the relay key in a per-Windows-user profile. The key is never included in this repository.
 
-⭐ **If this utility fixes your match ping or unblocks voice chat, please leave a Star on this repository!**
+The relay listens at `127.0.0.1:18775`. It does not automatically change Windows or browser proxy settings. Set a supported app's HTTP proxy to that address. For Edge and Chrome, Windows **Settings → Network & Internet → Proxy → Manual proxy setup** can set address `127.0.0.1` and port `18775`. Turn that setting off when you stop using the relay. Apps that ignore HTTP proxy settings will continue to connect directly.
 
-## 🚀 V6.1 Active Watchdog Edition Updates
-- **Active Background Watchdog:** Deploys an independent failsafe watchdog process that monitors the parent application process. If the application is ever force-closed, crashes, or exits unexpectedly, the watchdog immediately restores original network state (re-enabling WLAN AutoConfig, re-enabling hardware offloads, and purging QoS rules).
-- **VIP DSCP 46 Packet Prioritization:** Injects DSCP 46 (Expedited Forwarding) QoS policies for game UDP traffic to bypass restrictive router/firewall UDP bandwidth throttling.
-- **WLAN AutoConfig Roaming Suspension:** Temporarily suspends background Wi-Fi roaming scans while inside active matches, eliminating periodic 15% packet loss spikes.
-- **Bufferbloat Prevention:** Disables UDP and LSO hardware offloading on network adapters during active routing to avoid bufferbloat and driver-level packet queuing.
-- **Dynamic Match Sniffer:** Automatically sniffs and latches directly onto real-time game UDP endpoints for supported games (Valorant, CS2, eFootball).
-- **Glassmorphic UI & System Tray:** Sleek glass UI featuring an animated 8-bit mascot, live adapter status monitoring, `[FX: ON/OFF]` performance toggle, and taskbar tray integration.
+Chess.com's matchmaking uses a persistent real-time connection. This build routes its site and image hostnames through Render to avoid the direct Wi-Fi TLS inspection observed on the affected network. It can only help when the browser is using AetherRoute's local proxy and the Render relay is reachable. Render is also subject to its monthly outbound bandwidth allowance, so these domains use Render only while Chess.com is in use.
 
-## 🛡️ Anti-Cheat & Network Safety
-- **Zero Memory Hooks:** Operates strictly via native Windows TCP/IP routing APIs (`NetTCPIP` cmdlets and `netsh`). It does not inject into game processes, modify game binaries, or install intrusive virtual TAP/TUN drivers.
-- **Fully Compliant:** Safe for Riot Vanguard, Valve Anti-Cheat (VAC), BattlEye, and Easy Anti-Cheat (EAC). 
+## Build and run
 
-## ⚙️ Usage
-1. Download the latest `AetherRoute_V6.1.exe` from the [Releases page](https://github.com/Lakshay-exec/AetherRoute/releases/latest).
-2. Connect to your primary Wi-Fi and plug in your phone via USB Tethering.
-3. Right-click `AetherRoute_V6.1.exe` and select **Run as Administrator**.
-4. Click **ACTIVATE ROUTING** and launch your game.
-5. When finished, right-click the AetherRoute Shield icon in your system tray and select **Exit Completely** (or click **Exit & Restore Network**) to restore your normal network metrics.
+Run `AetherRoute_V7.exe` as administrator. The app uses the data files beside the executable; keep `domains.txt`, `direct-domains.txt`, and `render-only-domains.txt` with it.
 
-*(Note: If Windows SmartScreen displays a warning, click **More Info -> Run Anyway**. The application is entirely open-source, and you can inspect the raw `.ps1` code in this repository.)*
+To rebuild from Windows PowerShell in this folder:
 
----
-**Educational Disclaimer:** *AetherRoute is an open-source networking proof-of-concept demonstrating dynamic split-tunneling. Users are solely responsible for ensuring their traffic complies with local network Acceptable Use Policies.*
+```powershell
+ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Build-V7.ps1
+```
+
+The build uses the Windows .NET Framework C# compiler and the installed Windows PowerShell automation assembly. It writes `AetherRoute_V7.exe` in this folder.
+
+## Host the relays
+
+### Render
+
+Use the public GitHub repository and branch `V7`. Create a Node web service with root directory `relay`, build command `npm install`, start command `npm start`, and health check path `/health`. Set a random 32–128 character URL-safe `TUNNEL_KEY` in Render's environment settings. Do not put the key in a URL or commit it.
+
+### Cloudflare Worker
+
+From the repository root, run `npx wrangler login`, then `npx wrangler secret put TUNNEL_KEY` and enter the same key used in Render. Deploy with `npx wrangler deploy`. Add the resulting Worker HTTPS URL in AetherRoute. The Worker requires the configured secret and has no built-in fallback key.
+
+In AetherRoute, open **Wi-Fi Only → Tetherless relay**, add the relay URLs and key, use **Test key**, then save and activate. The relay supports TCP ports 80, 443, and 5223 only. UDP remains direct.
+
+## Project contents
+
+- `AetherRoute_V7.ps1`: WPF app, routing engine, custom-game dialog, and setup walkthrough.
+- `AetherRouteHost.cs`, `AetherGlass.cs`, `AetherRelayProxy.cs`: native launcher, glass UI support, and dual-relay HTTP CONNECT proxy.
+- `domains.txt`, `direct-domains.txt`, `render-only-domains.txt`: built-in routing lists.
+- `relay/`: authenticated Render-compatible Node relay.
+- `worker/worker.js` and `wrangler.jsonc`: Cloudflare Worker relay.
+- `Build-V7.ps1`: reproducible executable build.
+
+## Routing lists
+
+`domains.txt` contains Render-first game and service hostnames. `render-only-domains.txt` contains Chess.com and its asset domain; Render failure returns an error instead of trying Cloudflare. `direct-domains.txt` bypasses both relays and takes priority. The custom-game dialog adds hostnames to the Render-first list. Keep large downloads and patch/CDN hostnames direct to conserve Render bandwidth.
+
+Never commit `aether.conf`, relay keys, environment files, local user profiles, or Wrangler credentials.

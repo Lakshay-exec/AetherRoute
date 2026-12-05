@@ -6,26 +6,22 @@ const dns = require("node:dns").promises;
 const { timingSafeEqual } = require("node:crypto");
 const { WebSocket, WebSocketServer } = require("ws");
 
-const secret = process.env.TUNNEL_KEY || "";
+const secret = process.env.TUNNEL_KEY ?? "";
 if (!/^[A-Za-z0-9_-]{32,128}$/.test(secret)) {
   throw new Error("Set TUNNEL_KEY to a random 32–128 character URL-safe secret.");
 }
 const expected = Buffer.from("Bearer " + secret);
-const domains = [
-  "riotgames.com", "pvp.net", "playvalorant.com", "valorant.com",
-  "rgpub.io", "leagueoflegends.com", "lolstatic.com", "riotcdn.net",
-  "vnggames.com", "vnggames.app", "hcaptcha.com",
-  "steampowered.com", "steamcommunity.com", "steamgames.com",
-  "steamserver.net", "steamstatic.com", "valve.net",
-  "epicgames.com", "unrealengine.com", "fortnite.com",
-];
-const ports = new Set([443, 5223, 27015, 27016, 27017, 27018, 27019, 27020]);
+const ports = new Set([80, 443, 5223]);
+const hostnamePattern = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
 const bufferLimit = 256 * 1024;
 let active = 0;
 
-function hasValidKey(request) {
-  const authorization = Buffer.from(request.headers.authorization || "");
-  return authorization.length === expected.length && timingSafeEqual(authorization, expected);
+function hasValidKey(request, url) {
+  const candidates = [request.headers.authorization || "", "Bearer " + (url.searchParams.get("key") || "")];
+  return candidates.some(value => {
+    const candidate = Buffer.from(value);
+    return candidate.length === expected.length && timingSafeEqual(candidate, expected);
+  });
 }
 
 function isPublicIpv4(address) {
@@ -46,7 +42,7 @@ const server = http.createServer((req, res) => {
   } else if (req.method === "GET" && req.url === "/check") {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("X-AetherRelay-Check", "1");
-    res.writeHead(hasValidKey(req) ? 204 : 401);
+    res.writeHead(hasValidKey(req, new URL(req.url, "http://localhost")) ? 204 : 401);
     res.end();
   } else {
     res.writeHead(404);
@@ -66,9 +62,24 @@ server.on("upgrade", (request, socket, head) => {
   }
   const host = (url.searchParams.get("host") || "").toLowerCase().replace(/\.$/, "");
   const port = Number(url.searchParams.get("port"));
-  if (url.pathname !== "/tunnel" || !hasValidKey(request) || !ports.has(port) ||
-      !/^[a-z0-9.-]+$/.test(host) ||
-      !domains.some(domain => host === domain || host.endsWith("." + domain))) {
+  const keyValid = hasValidKey(request, url);
+  if (url.pathname !== "/tunnel") {
+    console.warn(`[tunnel] rejected path=${url.pathname}`);
+    reject("404 Not Found");
+    return;
+  }
+  if (!keyValid) {
+    console.warn(`[tunnel] rejected invalid key host=${host || "(empty)"} port=${port || "(empty)"}`);
+    reject("403 Forbidden");
+    return;
+  }
+  if (!ports.has(port)) {
+    console.warn(`[tunnel] rejected unsupported port=${port} host=${host || "(empty)"}`);
+    reject("403 Forbidden");
+    return;
+  }
+  if (!hostnamePattern.test(host)) {
+    console.warn(`[tunnel] rejected invalid hostname=${host || "(empty)"} port=${port}`);
     reject("403 Forbidden");
     return;
   }
@@ -101,18 +112,21 @@ server.on("upgrade", (request, socket, head) => {
     if (released) return;
     const target = addresses.find(entry => isPublicIpv4(entry.address));
     if (!target) {
+      console.warn(`[tunnel] rejected no public IPv4 host=${host} resolved=${addresses.map(entry => entry.address).join(",") || "(none)"}`);
       reject("403 Forbidden");
       close();
       return;
     }
     tcp = net.createConnection({ host: target.address, port });
-    tcp.once("error", () => {
+    tcp.once("error", error => {
+      console.warn(`[tunnel] outbound connect failed host=${host} port=${port} ip=${target.address} error=${error.code || error.message}`);
       if (!ws && !released) reject("502 Bad Gateway");
       close();
     });
     tcp.once("close", close);
     tcp.once("connect", () => {
       if (released) return;
+      console.info(`[tunnel] connected host=${host} port=${port} ip=${target.address}`);
       clearTimeout(connectTimeout);
       tcp.setNoDelay(true);
       tcp.setTimeout(120000, close);
@@ -139,6 +153,7 @@ server.on("upgrade", (request, socket, head) => {
     });
   }).catch(() => {
     if (released) return;
+    console.warn(`[tunnel] DNS lookup failed host=${host} port=${port}`);
     reject("502 Bad Gateway");
     close();
   });

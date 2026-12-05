@@ -1,0 +1,4 @@
+# These domains use Render only because Cloudflare Workers cannot reach Cloudflare-fronted egress.
+# Direct-domain bypasses still take priority if the user explicitly adds a matching override.
+chess.com
+chesscomfiles.com

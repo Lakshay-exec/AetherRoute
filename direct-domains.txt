@@ -1,0 +1,5 @@
+# Keep bulk CDN/download traffic direct even if added to a custom relay list.
+riotcdn.net
+steamcontent.com
+akamaihd.net
+hcaptcha.com

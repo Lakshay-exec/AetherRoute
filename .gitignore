@@ -1,0 +1,15 @@
+aether.conf
+*.conf
+*.key
+*.pem
+node_modules/
+.wrangler/
+*.log
+*.tmp
+obj/
+bin/
+*.pdb
+*.user
+*.suo
+worker/*probe*.mjs
+*.not-for-use

@@ -1,0 +1,29 @@
+# Riot Games (exclude riotcdn.net for direct bulk downloads)
+riotgames.com
+pvp.net
+playvalorant.com
+valorant.com
+rgpub.io
+leagueoflegends.com
+lolstatic.com
+
+# Steam (exclude steamcontent.com, akamaihd.net for direct bulk downloads)
+steampowered.com
+steamcommunity.com
+steamgames.com
+steamserver.net
+steamstatic.com
+steamusercontent.com
+
+# Discord & Epic
+discord.com
+discord.gg
+discordapp.com
+discordapp.net
+discord.media
+epicgames.com
+unrealengine.com
+
+# Chess.com live play and site assets (Render-only routing is configured separately)
+chess.com
+chesscomfiles.com

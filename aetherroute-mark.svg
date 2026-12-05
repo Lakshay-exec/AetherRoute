@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="48 48 160 160" role="img" aria-label="AetherRoute">
+  <path d="M 72,124 L 122,72 Q 128,66 134,72 L 170,109"
+        fill="none" stroke="#F2F7FC" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 184,132 L 134,184 Q 128,190 122,184 L 86,147"
+        fill="none" stroke="#64DEEE" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 128,112 L 144,128 L 128,144 L 112,128 Z" fill="#F2F7FC"/>
+</svg>
