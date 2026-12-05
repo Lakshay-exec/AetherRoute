@@ -387,7 +387,7 @@ if (-not ("AetherRelayProxy" -as [type])) {
                                 <PasswordBox x:Name="RelaySecret" Background="Transparent" BorderThickness="0" Foreground="White"
                                              CaretBrush="White" Padding="9,6"/>
                             </Border>
-                            <TextBlock Text="Listed game domains use Render first; Chess.com uses Render only. Other proxied TCP hosts use Cloudflare. CDN bypasses and UDP stay direct. Apps must use HTTP proxy 127.0.0.1:18775; AetherRoute does not change Windows proxy settings."
+                            <TextBlock Text="Activate first and wait for LOCAL TCP PROXY READY. Then set the app or Windows HTTP proxy to 127.0.0.1:18775. Turn the Windows proxy off before closing AetherRoute. Chess.com uses Render only; other game hosts use Render first. UDP stays direct."
                                        TextWrapping="Wrap" Foreground="#E2E8F0" Margin="0,8,0,4"/>
                             <TextBlock Text="Custom game domains and direct CDN bypasses can be set below. Apps must support HTTP CONNECT."
                                        TextWrapping="Wrap" Foreground="#FDE68A"/>
@@ -1286,7 +1286,11 @@ function Complete-RelayKeyCheck {
         Set-RelayCheckPending $false;
     }
     if ($failure) {
-        $RelayIssue.Text = $failure;
+        if ($job.Profile) {
+            $RelayIssue.Text = "Settings saved, but the relay check failed: $failure";
+        } else {
+            $RelayIssue.Text = $failure;
+        }
     } elseif ($job.Profile) {
         Complete-RelaySave $job.Profile;
     } else {
@@ -1313,6 +1317,14 @@ $BtnRelaySave.Add_Click({
         return;
     }
     if ($profileData.Enabled) {
+        try {
+            Save-RelayProfile $profileData;
+            $script:relayOptions = $profileData;
+            Update-RelayLabel;
+        } catch {
+            $RelayIssue.Text = "Could not save the relay setup for this Windows account.";
+            return;
+        }
         Start-RelayKeyCheck $profileData;
     } else {
         Complete-RelaySave $profileData;
