@@ -1,4 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 120" role="img" aria-label="Lakshay LX monogram">
-  <path d="M16 0H92V84H196V120H0V16L16 0Z" fill="#F2F7FC"/>
-  <path d="M220 0H286L320 42L354 0H420V16L360 60L420 104V120H354L320 78L286 120H220V104L280 60L220 16V0Z" fill="#F2F7FC"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="AetherRoute abstract routing mark">
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M54 164C37 128 44 82 77 57C110 32 154 35 185 55C210 71 222 101 218 128" stroke="#F2F7FC" stroke-width="16"/>
+    <path d="M218 128C221 160 204 191 174 207C145 223 111 219 86 203C69 192 58 177 54 164" stroke="#64DEEE" stroke-width="16"/>
+    <path d="M76 88C95 61 127 54 153 67C179 80 191 106 181 132C172 159 144 177 118 167C99 160 91 142 99 126" stroke="#38BDF8" stroke-width="13"/>
+  </g>
+  <circle cx="54" cy="164" r="9" fill="#64DEEE"/>
+  <circle cx="218" cy="128" r="8" fill="#F2F7FC"/>
+  <path d="M128 111L145 128L128 145L111 128Z" fill="#F2F7FC"/>
 </svg>

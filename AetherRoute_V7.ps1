@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     AetherRoute V7 - Windows split routing and link benchmarking.
 #>
@@ -26,8 +26,18 @@ if (-not ("AetherTransparentRelay" -as [type])) {
         <DrawingImage x:Key="AetherMark">
             <DrawingImage.Drawing>
                 <DrawingGroup>
-                    <GeometryDrawing Brush="#F2F7FC" Geometry="M 16,0 H 92 V 84 H 196 V 120 H 0 V 16 Z"/>
-                    <GeometryDrawing Brush="#F2F7FC" Geometry="M 220,0 H 286 L 320,42 L 354,0 H 420 V 16 L 360,60 L 420,104 V 120 H 354 L 320,78 L 286,120 H 220 V 104 L 280,60 L 220,16 Z"/>
+                    <GeometryDrawing Geometry="M 54,164 C 37,128 44,82 77,57 C 110,32 154,35 185,55 C 210,71 222,101 218,128">
+                        <GeometryDrawing.Pen><Pen Brush="#F2F7FC" Thickness="16" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+                    </GeometryDrawing>
+                    <GeometryDrawing Geometry="M 218,128 C 221,160 204,191 174,207 C 145,223 111,219 86,203 C 69,192 58,177 54,164">
+                        <GeometryDrawing.Pen><Pen Brush="#64DEEE" Thickness="16" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+                    </GeometryDrawing>
+                    <GeometryDrawing Geometry="M 76,88 C 95,61 127,54 153,67 C 179,80 191,106 181,132 C 172,159 144,177 118,167 C 99,160 91,142 99,126">
+                        <GeometryDrawing.Pen><Pen Brush="#38BDF8" Thickness="13" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#64DEEE"><GeometryDrawing.Geometry><EllipseGeometry Center="54,164" RadiusX="9" RadiusY="9"/></GeometryDrawing.Geometry></GeometryDrawing>
+                    <GeometryDrawing Brush="#F2F7FC"><GeometryDrawing.Geometry><EllipseGeometry Center="218,128" RadiusX="8" RadiusY="8"/></GeometryDrawing.Geometry></GeometryDrawing>
+                    <GeometryDrawing Brush="#F2F7FC" Geometry="M 128,111 L 145,128 L 128,145 L 111,128 Z"/>
                 </DrawingGroup>
             </DrawingImage.Drawing>
         </DrawingImage>
@@ -242,7 +252,7 @@ if (-not ("AetherTransparentRelay" -as [type])) {
                 </StackPanel>
 
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <Image Source="{StaticResource AetherMark}" Width="32" Height="14" Margin="0,0,7,0"/>
+                    <Image Source="{StaticResource AetherMark}" Width="23" Height="23" Margin="0,0,7,0"/>
                     <TextBlock Text="AetherRoute" Foreground="#FFFFFF" FontFamily="Segoe UI" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center" Effect="{StaticResource TextLegibilityShadow}"/>
                     <Border Background="#2C38BDF8" BorderBrush="#6638BDF8" BorderThickness="1" CornerRadius="6" Padding="7,2" Margin="8,0,0,0" VerticalAlignment="Center">
                         <TextBlock Text="V7" Foreground="#E0F2FE" FontFamily="Consolas" FontWeight="Bold" FontSize="10" Effect="{StaticResource TextLegibilityShadow}"/>
@@ -1317,7 +1327,7 @@ function Show-CustomDomainsDialog {
                 <Button x:Name="CustomDialogClose" Content="×" Width="22" Height="22" HorizontalAlignment="Left"
                         Background="#FF5F57" Foreground="#3B1111" BorderThickness="0"/>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <Image x:Name="CustomDialogMark" Width="30" Height="14" Margin="0,0,7,0"/>
+                    <Image x:Name="CustomDialogMark" Width="26" Height="26" Margin="0,0,7,0"/>
                     <TextBlock x:Name="CustomDialogTitle" Text="Add game domains" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
                 </StackPanel>
             </Grid>
@@ -1657,7 +1667,7 @@ function New-RenderGuideWindow {
                         HorizontalAlignment="Left" VerticalAlignment="Center" ToolTip="Close Render setup"
                         AutomationProperties.Name="Close Render setup"/>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <Image x:Name="GuideMark" Width="32" Height="14" Margin="0,0,7,0"/>
+                    <Image x:Name="GuideMark" Width="26" Height="26" Margin="0,0,7,0"/>
                     <TextBlock Text="Cloudflare + Render setup" Foreground="#FFFFFF" FontFamily="Segoe UI" FontSize="15"
                                FontWeight="SemiBold" VerticalAlignment="Center"/>
                 </StackPanel>
