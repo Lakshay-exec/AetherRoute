@@ -5,7 +5,7 @@ A Windows split-routing app with Wi-Fi-only dual relays, transparent DNS/TLS rou
 ## What V7 does
 
 - Uses the local DNS resolver and loopback TLS listeners for configured hostnames. It does not set the Windows HTTP proxy, so applications do not need proxy support.
-- Sends Riot game TCP hostnames through Render first. Sends Steam hostnames through Cloudflare only to reserve Render bandwidth for Valorant. Sends `chess.com` and `chesscomfiles.com` through Render only because the Worker cannot reach those Cloudflare-fronted destinations. `hcaptcha.com` stays direct.
+- Sends Riot game TCP hostnames through Render first. Sends Steam hostnames through Cloudflare only to reserve Render bandwidth for Valorant. Keeps Chess.com on the normal Wi-Fi connection because both configured relay providers reject its destinations. `hcaptcha.com` stays direct.
 - Routes only configured hostnames. Add Cloudflare-first hostnames to `cloudflare-only-domains.txt`; large download/CDN hosts remain direct.
 - Keeps bulk patch/CDN hosts and UDP traffic direct. Game voice and other UDP services are not tunneled.
 - Lets you copy a research prompt for your AI agent, then validate and save the exact hostnames it returns.
@@ -13,7 +13,7 @@ A Windows split-routing app with Wi-Fi-only dual relays, transparent DNS/TLS rou
 
 In Wi-Fi-only relay mode, AetherRoute points the selected Wi-Fi adapter's IPv4 DNS to `127.0.0.1` and IPv6 DNS to `::1` when available, then binds local DNS/TCP listeners on ports 53, 80, 443, and 5223. Port 80 is best-effort; 53, 443, and 5223 must be available. A watchdog restores the original per-family DHCP or static DNS settings if the app exits unexpectedly. DNS and relay listeners are local to this PC; the Windows HTTP proxy is left alone. This is not a full VPN: DNS-over-HTTPS can bypass the DNS routing, and UDP gameplay and voice traffic stay direct.
 
-Chess.com's matchmaking uses a persistent real-time connection. Its site and image hostnames use Render only to avoid the direct Wi-Fi TLS inspection observed on the affected network. It requires the browser to use system DNS; Secure DNS/DoH can bypass this routing. Render is also subject to its monthly outbound bandwidth allowance, so these domains use Render only while Chess.com is in use.
+Chess.com's hostnames stay direct. The current Render endpoint returns HTTP 403 for its TLS destinations, and the Cloudflare Worker returns HTTP 502, so routing Chess.com through either relay prevents its persistent matchmaking connection. This route relies on the normal Wi-Fi path for Chess.com.
 
 ## Build and run
 
@@ -50,6 +50,6 @@ In AetherRoute, open **Wi-Fi Only → Tetherless relay**, add the relay URLs and
 
 ## Routing lists
 
-`domains.txt` contains game and service hostnames. Riot hostnames use Render first; Steam hostnames listed in `cloudflare-only-domains.txt` use Cloudflare only; Chess.com hostnames in `render-only-domains.txt` use Render only. `direct-domains.txt` bypasses both relays and takes priority. The custom-game dialog adds hostnames to the Render-first list. Keep large downloads and patch/CDN hostnames direct to conserve Render bandwidth.
+`domains.txt` contains game and service hostnames. Riot hostnames use Render first; Steam hostnames listed in `cloudflare-only-domains.txt` use Cloudflare only. `direct-domains.txt` bypasses both relays and takes priority; Chess.com is in this list because neither relay accepts its destinations. The custom-game dialog adds hostnames to the Render-first list. Keep large downloads and patch/CDN hostnames direct to conserve Render bandwidth.
 
 Never commit `aether.conf`, relay keys, environment files, local user profiles, or Wrangler credentials.

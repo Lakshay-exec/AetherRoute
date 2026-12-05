@@ -496,8 +496,9 @@ public sealed class AetherTransparentRelay : IDisposable
             Log(routeTag + " " + host + ":" + port);
             return socket;
         }
-        catch
+        catch (Exception error)
         {
+            Log(routeTag + " unavailable for " + host + ":" + port + " (" + error.GetBaseException().Message + ")");
             socket.Dispose();
             return null;
         }
@@ -555,7 +556,7 @@ public sealed class AetherTransparentRelay : IDisposable
             if (record == null || record.Length < 45 || record[0] != 0x16 || record[5] != 0x01) return null;
             int pos = 9; // Skip TLS record header and handshake header.
             if (pos + 2 > record.Length) return null;
-            pos += 2 + ((record[pos] << 8) | record[pos + 1]); // version + random
+            pos += 2 + 32; // Skip the legacy version and the fixed 32-byte ClientHello random.
             if (pos >= record.Length) return null;
             pos += 1 + record[pos]; // session id
             if (pos + 2 > record.Length) return null;

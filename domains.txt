@@ -24,6 +24,3 @@ discord.media
 epicgames.com
 unrealengine.com
 
-# Chess.com live play and site assets (Render-only routing is configured separately)
-chess.com
-chesscomfiles.com

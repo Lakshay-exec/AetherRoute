@@ -4,3 +4,8 @@ steamcontent.com
 akamaihd.net
 hcaptcha.com
 steamserver.net
+
+# Chess.com endpoints reject the configured Render and Cloudflare relay egress.
+# Keep matchmaking on the normal Wi-Fi connection instead of sending it to loopback.
+chess.com
+chesscomfiles.com
