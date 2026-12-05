@@ -387,7 +387,7 @@ if (-not ("AetherRelayProxy" -as [type])) {
                                 <PasswordBox x:Name="RelaySecret" Background="Transparent" BorderThickness="0" Foreground="White"
                                              CaretBrush="White" Padding="9,6"/>
                             </Border>
-                            <TextBlock Text="Activate first and wait for LOCAL TCP PROXY READY. Then set the app or Windows HTTP proxy to 127.0.0.1:18775. Turn the Windows proxy off before closing AetherRoute. Chess.com uses Render only; other game hosts use Render first. UDP stays direct."
+                            <TextBlock Text="Activate first and wait for LOCAL TCP PROXY READY. Then set the app or Windows HTTP proxy to 127.0.0.1:18775. Turn the Windows proxy off before closing AetherRoute. Save stores relay details for this Windows account even if a key check fails."
                                        TextWrapping="Wrap" Foreground="#E2E8F0" Margin="0,8,0,4"/>
                             <TextBlock Text="Custom game domains and direct CDN bypasses can be set below. Apps must support HTTP CONNECT."
                                        TextWrapping="Wrap" Foreground="#FDE68A"/>
@@ -1253,7 +1253,8 @@ function Start-RelayKeyCheck($profileToSave) {
         [void][AetherRelayProxy]::ValidateWorker($workerAddress, $key);
     }
     catch {
-        $RelayIssue.Text = $_.Exception.GetBaseException().Message;
+        $message = $_.Exception.GetBaseException().Message;
+        $RelayIssue.Text = if ($profileToSave) { "Settings saved, but relay details need fixing: $message" } else { $message };
         return;
     }
     $ps = [PowerShell]::Create();
@@ -1271,7 +1272,7 @@ function Start-RelayKeyCheck($profileToSave) {
         $RelayIssue.Text = "Checking key. A sleeping Render service may take a minute to start...";
     } catch {
         $ps.Dispose();
-        $RelayIssue.Text = "Could not start the key check.";
+        $RelayIssue.Text = if ($profileToSave) { "Settings saved, but the key check could not start." } else { "Could not start the key check." };
     }
 }
 

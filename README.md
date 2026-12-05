@@ -36,7 +36,7 @@ Use the public GitHub repository and branch `V7`. Create a Node web service with
 
 From the repository root, run `npx wrangler login`, then `npx wrangler secret put TUNNEL_KEY` and enter the same key used in Render. Deploy with `npx wrangler deploy`. Add the resulting Worker HTTPS URL in AetherRoute. The Worker requires the configured secret and has no built-in fallback key.
 
-In AetherRoute, open **Wi-Fi Only → Tetherless relay**, add the relay URLs and key, use **Test key**, then save and activate. The relay supports TCP ports 80, 443, and 5223 only. UDP remains direct.
+In AetherRoute, open **Wi-Fi Only → Tetherless relay**, add the relay URLs and key, use **Test key**, then save and activate. Enabled relay details save to the current Windows user profile even if a key check fails, so you can correct them without re-entering everything. The key is encrypted for that Windows account. The relay supports TCP ports 80, 443, and 5223 only. UDP remains direct.
 
 ## Project contents
 
