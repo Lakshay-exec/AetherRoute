@@ -594,7 +594,7 @@ $script:relayProxy = $null;
 $script:relayCheck = $null;
 $script:relayProfilePath = Join-Path ([Environment]::GetFolderPath("LocalApplicationData")) "AetherRoute\relay-personal.json";
 $script:proxyRegistryPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings";
-$script:proxyStatePath = Join-Path ([IO.Path]::GetTempPath()) ("AetherRoute-Proxy-" + [PID] + ".json");
+$script:proxyStatePath = Join-Path ([IO.Path]::GetTempPath()) ("AetherRoute-Proxy-" + $PID + ".json");
 $script:systemProxySnapshot = $null;
 $script:systemProxyManaged = $false;
 $script:customDomainsPath = Join-Path ([Environment]::GetFolderPath("LocalApplicationData")) "AetherRoute\custom-domains.txt";
@@ -1390,8 +1390,14 @@ function Complete-RelaySave($profileData) {
 }
 
 function Set-RelayCheckPending([bool]$pending) {
-    foreach ($control in @($RelayEnabled, $RelayAddress, $WorkerAddress, $RelaySecret, $BtnRelayTest, $BtnRelaySave, $BtnRelayCancel)) {
-        $control.IsEnabled = -not $pending;
+    $enabled = -not $pending;
+    foreach ($name in @("RelayEnabled", "RelayAddress", "WorkerAddress", "RelaySecret", "BtnRelayTest", "BtnRelaySave", "BtnRelayCancel")) {
+        $control = $window.FindName($name);
+        if ($null -eq $control -or $control -isnot [System.Windows.Controls.Control]) {
+            Log "Relay control '$name' was unavailable while updating the key-check state.";
+            continue;
+        }
+        $control.SetCurrentValue([System.Windows.UIElement]::IsEnabledProperty, [bool]$enabled);
     }
 }
 
@@ -1731,7 +1737,7 @@ $activateRouting = {
         $result.UsbIndex = $script:usbIndex;
         $result.UsbName = $script:usbName;
         $result.UsbIp = $script:usbIp;
-        $proxyStatePath = Join-Path ([IO.Path]::GetTempPath()) ("AetherRoute-Proxy-" + [PID] + ".json");
+        $proxyStatePath = Join-Path ([IO.Path]::GetTempPath()) ("AetherRoute-Proxy-" + $PID + ".json");
         $watchdogPath = (Join-Path $env:TEMP "AetherWatchdog-$PID.ps1");
         $wIdxArg = if ($script:wifiIndex) { $script:wifiIndex } else { 0 };
         $uIdxArg = if ($script:usbIndex) { $script:usbIndex } else { 0 };
