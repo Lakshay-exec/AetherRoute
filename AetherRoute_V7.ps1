@@ -26,16 +26,8 @@ if (-not ("AetherTransparentRelay" -as [type])) {
         <DrawingImage x:Key="AetherMark">
             <DrawingImage.Drawing>
                 <DrawingGroup>
-                    <GeometryDrawing Brush="Transparent">
-                        <GeometryDrawing.Geometry><RectangleGeometry Rect="48,48,160,160"/></GeometryDrawing.Geometry>
-                    </GeometryDrawing>
-                    <GeometryDrawing Geometry="M 72,124 L 122,72 Q 128,66 134,72 L 170,109">
-                        <GeometryDrawing.Pen><Pen Brush="#F2F7FC" Thickness="18" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
-                    </GeometryDrawing>
-                    <GeometryDrawing Geometry="M 184,132 L 134,184 Q 128,190 122,184 L 86,147">
-                        <GeometryDrawing.Pen><Pen Brush="#64DEEE" Thickness="18" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
-                    </GeometryDrawing>
-                    <GeometryDrawing Brush="#F2F7FC" Geometry="M 128,112 L 144,128 L 128,144 L 112,128 Z"/>
+                    <GeometryDrawing Brush="#F2F7FC" Geometry="M 16,0 H 92 V 84 H 196 V 120 H 0 V 16 Z"/>
+                    <GeometryDrawing Brush="#F2F7FC" Geometry="M 220,0 H 286 L 320,42 L 354,0 H 420 V 16 L 360,60 L 420,104 V 120 H 354 L 320,78 L 286,120 H 220 V 104 L 280,60 L 220,16 Z"/>
                 </DrawingGroup>
             </DrawingImage.Drawing>
         </DrawingImage>
@@ -250,7 +242,7 @@ if (-not ("AetherTransparentRelay" -as [type])) {
                 </StackPanel>
 
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <Image Source="{StaticResource AetherMark}" Width="20" Height="20" Margin="0,0,7,0"/>
+                    <Image Source="{StaticResource AetherMark}" Width="32" Height="14" Margin="0,0,7,0"/>
                     <TextBlock Text="AetherRoute" Foreground="#FFFFFF" FontFamily="Segoe UI" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center" Effect="{StaticResource TextLegibilityShadow}"/>
                     <Border Background="#2C38BDF8" BorderBrush="#6638BDF8" BorderThickness="1" CornerRadius="6" Padding="7,2" Margin="8,0,0,0" VerticalAlignment="Center">
                         <TextBlock Text="V7" Foreground="#E0F2FE" FontFamily="Consolas" FontWeight="Bold" FontSize="10" Effect="{StaticResource TextLegibilityShadow}"/>
@@ -1325,7 +1317,7 @@ function Show-CustomDomainsDialog {
                 <Button x:Name="CustomDialogClose" Content="×" Width="22" Height="22" HorizontalAlignment="Left"
                         Background="#FF5F57" Foreground="#3B1111" BorderThickness="0"/>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <Image x:Name="CustomDialogMark" Width="18" Height="18" Margin="0,0,7,0"/>
+                    <Image x:Name="CustomDialogMark" Width="30" Height="14" Margin="0,0,7,0"/>
                     <TextBlock x:Name="CustomDialogTitle" Text="Add game domains" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
                 </StackPanel>
             </Grid>
@@ -1665,7 +1657,7 @@ function New-RenderGuideWindow {
                         HorizontalAlignment="Left" VerticalAlignment="Center" ToolTip="Close Render setup"
                         AutomationProperties.Name="Close Render setup"/>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <Image x:Name="GuideMark" Width="20" Height="20" Margin="0,0,7,0"/>
+                    <Image x:Name="GuideMark" Width="32" Height="14" Margin="0,0,7,0"/>
                     <TextBlock Text="Cloudflare + Render setup" Foreground="#FFFFFF" FontFamily="Segoe UI" FontSize="15"
                                FontWeight="SemiBold" VerticalAlignment="Center"/>
                 </StackPanel>
