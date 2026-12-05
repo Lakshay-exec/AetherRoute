@@ -7,7 +7,7 @@ rgpub.io
 leagueoflegends.com
 lolstatic.com
 
-# Steam (exclude steamcontent.com, akamaihd.net for direct bulk downloads)
+# Steam web/services (steamserver.net and bulk content remain direct)
 steampowered.com
 steamcommunity.com
 steamgames.com

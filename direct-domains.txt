@@ -3,3 +3,4 @@ riotcdn.net
 steamcontent.com
 akamaihd.net
 hcaptcha.com
+steamserver.net

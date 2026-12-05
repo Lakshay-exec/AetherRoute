@@ -11,8 +11,8 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, Sys
 if (-not ("AetherGlass" -as [type])) {
     Add-Type -Path (Join-Path $PSScriptRoot "AetherGlass.cs");
 }
-if (-not ("AetherRelayProxy" -as [type])) {
-    Add-Type -Path (Join-Path $PSScriptRoot "AetherRelayProxy.cs");
+if (-not ("AetherTransparentRelay" -as [type])) {
+    Add-Type -Path (Join-Path $PSScriptRoot "AetherTransparentRelay.cs");
 }
 
 [xml]$xaml = @"
@@ -428,9 +428,9 @@ if (-not ("AetherRelayProxy" -as [type])) {
                                 <PasswordBox x:Name="RelaySecret" Background="Transparent" BorderThickness="0" Foreground="White"
                                              CaretBrush="White" Padding="9,6"/>
                             </Border>
-                            <TextBlock Text="When Wi-Fi relay routing starts, AetherRoute turns on the Windows HTTP proxy at 127.0.0.1:18775 and restores your previous proxy setting when routing stops. This works for apps that honor the Windows HTTP proxy; it does not carry Valorant gameplay or voice UDP. Save keeps your relay details even if a key check fails."
+                            <TextBlock Text="Wi-Fi relay mode redirects DNS for routed hostnames to a local TLS listener and carries their TCP streams through Render or Cloudflare. It does not change the Windows HTTP proxy and does not tunnel UDP gameplay or voice. DNS settings are restored when routing stops. Save keeps your relay details even if a key check fails."
                                        TextWrapping="Wrap" Foreground="#E2E8F0" Margin="0,8,0,4"/>
-                            <TextBlock Text="Custom game domains and direct CDN bypasses can be set below. Apps must support HTTP CONNECT."
+                            <TextBlock Text="Custom game hostnames and direct CDN bypasses can be set below. Apps use normal DNS/TLS; no app proxy setting is required. Browser Secure DNS can bypass local DNS routing."
                                        TextWrapping="Wrap" Foreground="#FDE68A"/>
                             <Button x:Name="BtnCustomDomains" Content="Custom game domains…" Style="{StaticResource GlassRectBtn}"
                                     HorizontalAlignment="Left" Padding="12,5" Margin="0,8,0,0"/>
@@ -590,13 +590,11 @@ $script:benchPs = $null;
 $script:benchRunning = $false;
 $script:activation = $null;
 $script:relayOptions = $null;
-$script:relayProxy = $null;
+$script:transparentRelay = $null;
 $script:relayCheck = $null;
 $script:relayProfilePath = Join-Path ([Environment]::GetFolderPath("LocalApplicationData")) "AetherRoute\relay-personal.json";
-$script:proxyRegistryPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings";
-$script:proxyStatePath = Join-Path ([IO.Path]::GetTempPath()) ("AetherRoute-Proxy-" + $PID + ".json");
-$script:systemProxySnapshot = $null;
-$script:systemProxyManaged = $false;
+$script:relayDnsSnapshot = $null;
+$script:relayDnsStatePath = $null;
 $script:customDomainsPath = Join-Path ([Environment]::GetFolderPath("LocalApplicationData")) "AetherRoute\custom-domains.txt";
 $script:directDomainsPath = Join-Path ([Environment]::GetFolderPath("LocalApplicationData")) "AetherRoute\direct-domains.txt";
 $script:domainsDirectory = $PSScriptRoot;
@@ -604,6 +602,7 @@ if (-not $script:domainsDirectory) { $script:domainsDirectory = Split-Path ([Dia
 $script:defaultDomainsPath = Join-Path $script:domainsDirectory "domains.txt";
 $script:defaultDirectDomainsPath = Join-Path $script:domainsDirectory "direct-domains.txt";
 $script:renderOnlyDomainsPath = Join-Path $script:domainsDirectory "render-only-domains.txt";
+$script:cloudflareOnlyDomainsPath = Join-Path $script:domainsDirectory "cloudflare-only-domains.txt";
 $script:customDomainsDialog = $null;
 $script:closeRequested = $false;
 $script:watchdog = $null;
@@ -938,13 +937,13 @@ function Start-LinkBenchmark {
 
 function Restore-Network {
     if ($script:activation) { return; }
-    if (-not (Restore-AetherSystemProxy)) {
-        $LockStatus.Text = "ACTIVE • Windows proxy restore failed; retry deactivation";
+    if (-not (Restore-AetherDns)) {
+        $LockStatus.Text = "ACTIVE • Wi-Fi DNS restore failed; retry deactivation";
         return;
     }
-    if ($script:relayProxy) {
-        $script:relayProxy.Dispose();
-        $script:relayProxy = $null;
+    if ($script:transparentRelay) {
+        $script:transparentRelay.Dispose();
+        $script:transparentRelay = $null;
     }
     if (-not $script:isActive -and -not $script:watchdog -and -not (Test-Path -LiteralPath $script:routesFile)) { return; }
     Log "Restoring original network state...";
@@ -1062,107 +1061,55 @@ function Update-RelayLabel {
     $BtnTetherless.Content = if ($script:relayOptions.Enabled) { "Tetherless relay · On" } else { "Tetherless relay · Off" };
 }
 
-function Get-SystemProxySnapshot {
-    $key = Get-Item -LiteralPath $script:proxyRegistryPath -ErrorAction Stop;
-    $names = @($key.GetValueNames());
-    return [pscustomobject]@{
-        ProxyEnableExists = ($names -contains "ProxyEnable");
-        ProxyEnable = [int]$key.GetValue("ProxyEnable", 0);
-        ProxyServerExists = ($names -contains "ProxyServer");
-        ProxyServer = [string]$key.GetValue("ProxyServer", "");
-    };
-}
-
-function Restore-SystemProxySnapshot($snapshot) {
-    if ($snapshot.ProxyServerExists) {
-        Set-ItemProperty -LiteralPath $script:proxyRegistryPath -Name "ProxyServer" -Value ([string]$snapshot.ProxyServer) -ErrorAction Stop | Out-Null;
-    } else {
-        Remove-ItemProperty -LiteralPath $script:proxyRegistryPath -Name "ProxyServer" -ErrorAction SilentlyContinue;
-    }
-    if ($snapshot.ProxyEnableExists) {
-        Set-ItemProperty -LiteralPath $script:proxyRegistryPath -Name "ProxyEnable" -Value ([int]$snapshot.ProxyEnable) -ErrorAction Stop | Out-Null;
-    } else {
-        Remove-ItemProperty -LiteralPath $script:proxyRegistryPath -Name "ProxyEnable" -ErrorAction SilentlyContinue;
-    }
-    [AetherRelayProxy]::RefreshSystemProxySettings();
-}
-
-function Enable-AetherSystemProxy {
-    $snapshot = Get-SystemProxySnapshot;
-    $localEndpoint = "127.0.0.1:18775";
-    if ($snapshot.ProxyEnable -eq 1 -and -not [string]::Equals($snapshot.ProxyServer.Trim(), $localEndpoint, [StringComparison]::OrdinalIgnoreCase)) {
-        Log "Windows already has another active proxy; AetherRoute left that setting unchanged.";
-        return $false;
-    }
-
-    # Do not restore a dead AetherRoute endpoint as enabled when this session ends.
-    if ($snapshot.ProxyEnable -eq 1 -and [string]::Equals($snapshot.ProxyServer.Trim(), $localEndpoint, [StringComparison]::OrdinalIgnoreCase)) {
-        $snapshot.ProxyEnable = 0;
-        $snapshot.ProxyEnableExists = $true;
-    }
-    $script:systemProxySnapshot = $snapshot;
-    $script:systemProxyManaged = $true;
+function Restore-AetherDns {
+    if (-not $script:relayDnsSnapshot) { return $true; }
     try {
-        [IO.File]::WriteAllText($script:proxyStatePath, ($snapshot | ConvertTo-Json -Compress), [Text.UTF8Encoding]::new($false));
-        Set-ItemProperty -LiteralPath $script:proxyRegistryPath -Name "ProxyServer" -Value $localEndpoint -ErrorAction Stop | Out-Null;
-        Set-ItemProperty -LiteralPath $script:proxyRegistryPath -Name "ProxyEnable" -Value 1 -ErrorAction Stop | Out-Null;
-        [AetherRelayProxy]::RefreshSystemProxySettings();
-        Log "Windows HTTP proxy enabled automatically at $localEndpoint.";
-        return $true;
-    } catch {
-        $restored = $false;
-        try { Restore-SystemProxySnapshot $snapshot; $restored = $true; } catch {}
-        if ($restored) {
-            $script:systemProxySnapshot = $null;
-            $script:systemProxyManaged = $false;
-            Remove-Item -LiteralPath $script:proxyStatePath -Force -ErrorAction SilentlyContinue;
-        }
-        throw;
-    }
-}
-
-function Restore-AetherSystemProxy {
-    if (-not $script:systemProxyManaged -or -not $script:systemProxySnapshot) { return $true; }
-    try {
-        $current = Get-SystemProxySnapshot;
-        if ([string]::Equals($current.ProxyServer.Trim(), "127.0.0.1:18775", [StringComparison]::OrdinalIgnoreCase)) {
-            Restore-SystemProxySnapshot $script:systemProxySnapshot;
-            Log "Windows proxy returned to its previous setting.";
-        } else {
-            Log "Windows proxy changed during the session; the newer setting was left alone.";
-        }
-    } catch {
-        Log "Could not restore the previous Windows proxy setting. Windows proxy is still pointed at the AetherRoute endpoint only if its value remains unchanged.";
-        return $false;
-    }
-    Remove-Item -LiteralPath $script:proxyStatePath -Force -ErrorAction SilentlyContinue;
-    $script:systemProxySnapshot = $null;
-    $script:systemProxyManaged = $false;
-    return $true;
-}
-
-function Repair-StaleAetherProxy {
-    try {
-        $current = Get-SystemProxySnapshot;
-        if ($current.ProxyEnable -ne 1 -or -not [string]::Equals($current.ProxyServer.Trim(), "127.0.0.1:18775", [StringComparison]::OrdinalIgnoreCase)) { return; }
-        $client = [System.Net.Sockets.TcpClient]::new();
-        $connected = $false;
-        try {
-            $pending = $client.BeginConnect([System.Net.IPAddress]::Loopback, 18775, $null, $null);
-            if ($pending.AsyncWaitHandle.WaitOne(350)) {
-                try { $client.EndConnect($pending); $connected = $client.Connected; } catch {}
+        $index = [int]$script:relayDnsSnapshot.InterfaceIndex;
+        $current4 = Get-DnsClientServerAddress -InterfaceIndex $index -AddressFamily IPv4 -ErrorAction Stop;
+        $servers4 = @($current4.ServerAddresses);
+        if ($servers4.Count -eq 1 -and [string]::Equals([string]$servers4[0], "127.0.0.1", [StringComparison]::OrdinalIgnoreCase)) {
+            if ([bool]$script:relayDnsSnapshot.IPv4Dhcp) {
+                & netsh.exe interface ipv4 set dnsservers "name=$($script:relayDnsSnapshot.InterfaceAlias)" source=dhcp | Out-Null;
+                if ($LASTEXITCODE -ne 0) { throw "IPv4 DHCP DNS restore failed."; }
             }
-        } finally {
-            $client.Close();
+            else {
+                $previous4 = @($script:relayDnsSnapshot.IPv4ServerAddresses | Where-Object { $_ });
+                if ($previous4.Count -gt 0) { Set-DnsClientServerAddress -InterfaceIndex $index -ServerAddresses $previous4 -ErrorAction Stop; }
+                else {
+                    & netsh.exe interface ipv4 set dnsservers "name=$($script:relayDnsSnapshot.InterfaceAlias)" source=dhcp | Out-Null;
+                    if ($LASTEXITCODE -ne 0) { throw "IPv4 DNS restore failed."; }
+                }
+            }
+        } else { Log "Wi-Fi IPv4 DNS changed during the session; kept the newer setting."; }
+
+        if ($script:relayDnsSnapshot.IPv6Changed) {
+            $current6 = Get-DnsClientServerAddress -InterfaceIndex $index -AddressFamily IPv6 -ErrorAction Stop;
+            $servers6 = @($current6.ServerAddresses);
+            if ($servers6.Count -eq 1 -and [string]::Equals([string]$servers6[0], "::1", [StringComparison]::OrdinalIgnoreCase)) {
+                if ([bool]$script:relayDnsSnapshot.IPv6Dhcp) {
+                    & netsh.exe interface ipv6 set dnsservers "name=$($script:relayDnsSnapshot.InterfaceAlias)" source=dhcp | Out-Null;
+                    if ($LASTEXITCODE -ne 0) { throw "IPv6 DHCP DNS restore failed."; }
+                }
+                else {
+                    $previous6 = @($script:relayDnsSnapshot.IPv6ServerAddresses | Where-Object { $_ });
+                    if ($previous6.Count -gt 0) { Set-DnsClientServerAddress -InterfaceIndex $index -ServerAddresses $previous6 -ErrorAction Stop; }
+                    else {
+                        & netsh.exe interface ipv6 set dnsservers "name=$($script:relayDnsSnapshot.InterfaceAlias)" source=dhcp | Out-Null;
+                        if ($LASTEXITCODE -ne 0) { throw "IPv6 DNS restore failed."; }
+                    }
+                }
+            } else { Log "Wi-Fi IPv6 DNS changed during the session; kept the newer setting."; }
         }
-        if (-not $connected) {
-            Set-ItemProperty -LiteralPath $script:proxyRegistryPath -Name "ProxyEnable" -Value 0 -ErrorAction Stop;
-            [AetherRelayProxy]::RefreshSystemProxySettings();
-            Log "Disabled a stale AetherRoute proxy setting; direct Wi-Fi browsing is restored.";
-        }
+        ipconfig /flushdns | Out-Null;
+        Log "Restored the previous Wi-Fi DNS configuration where AetherRoute still owned it.";
     } catch {
-        Log "Could not check for a stale AetherRoute proxy setting.";
+        Log "Could not restore the previous Wi-Fi DNS setting: $($_.Exception.GetBaseException().Message)";
+        return $false;
     }
+    if ($script:relayDnsStatePath) { Remove-Item -LiteralPath $script:relayDnsStatePath -Force -ErrorAction SilentlyContinue; }
+    $script:relayDnsSnapshot = $null;
+    $script:relayDnsStatePath = $null;
+    return $true;
 }
 
 function Read-RelayProfile {
@@ -1407,8 +1354,8 @@ function Start-RelayKeyCheck($profileToSave) {
     $workerAddress = $WorkerAddress.Text.Trim();
     $key = $RelaySecret.Password;
     try {
-        [void][AetherRelayProxy]::Validate($address, $key);
-        [void][AetherRelayProxy]::ValidateWorker($workerAddress, $key);
+        [void][AetherTransparentRelay]::Validate($address, $key);
+        [void][AetherTransparentRelay]::ValidateWorker($workerAddress, $key);
     }
     catch {
         $message = $_.Exception.GetBaseException().Message;
@@ -1528,11 +1475,11 @@ $renderGuideSteps = @(
     },
     @{
         Title = "Connect AetherRoute"
-        Body = "In Tetherless relay, enter the Render fallback URL and TUNNEL_KEY. Add the Cloudflare Worker URL if deployed. Click Test key, then enable the relay and Save. Configure supported apps to use 127.0.0.1:18775. Listed game domains use Render first; Chess.com uses Render only; other proxy traffic uses Cloudflare."
+        Body = "In Tetherless relay, enter the Render URL and TUNNEL_KEY. Add the Cloudflare Worker URL if deployed. Click Test key, enable the relay, then Save. No app or Windows proxy setting is needed. When activated, Wi-Fi DNS routes selected hostnames through local DNS/TLS listeners. Riot uses Render first, Steam uses Cloudflare only, and Chess.com uses Render only."
     },
     @{
-        Title = "Route your browser through AetherRoute"
-        Body = "When Wi-Fi-only relay routing is active, AetherRoute automatically sets the Windows HTTP proxy to 127.0.0.1:18775 and restores the previous setting when routing stops. Edge and Chrome follow this setting. It does not tunnel Valorant's UDP gameplay or voice traffic."
+        Title = "Route apps through AetherRoute"
+        Body = "When Wi-Fi-only relay routing is active, AetherRoute points the Wi-Fi adapter's DNS to its local resolver and restores the previous DNS setup when routing stops. No Windows HTTP proxy is changed. Edge or Chrome Secure DNS can bypass system DNS; turn that browser option off if those sites still connect directly. Valorant UDP gameplay and voice remain direct."
     },
     @{
         Title = "Sign in to Cloudflare from the project folder"
@@ -1544,7 +1491,7 @@ $renderGuideSteps = @(
     },
     @{
         Title = "Add the Worker URL and choose domains"
-        Body = "Copy the https://…workers.dev URL printed after deployment. Open Wi-Fi Only → Tetherless relay and paste it into Primary Cloudflare Worker URL. Game hostnames in domains.txt and your custom list use Render first; Chess.com uses Render only; other proxy CONNECT hosts use Cloudflare only. The custom-game prompt excludes patch/CDN hosts, which stay direct."
+        Body = "Copy the https://…workers.dev URL printed after deployment. Open Wi-Fi Only → Tetherless relay and paste it into Primary Cloudflare Worker URL. Riot and custom game hostnames use Render first, Steam hostnames in cloudflare-only-domains.txt use Cloudflare only, Chess.com uses Render only, and direct patch/CDN bypasses stay on Wi-Fi."
     },
     @{
         Title = "Know the relay limits"
@@ -1595,7 +1542,7 @@ function New-RenderGuideWindow {
             <Border Grid.Row="1" Background="#14FFFFFF" BorderBrush="#3EFFFFFF" BorderThickness="1" CornerRadius="16" Padding="18,15">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel TextBlock.FontFamily="Segoe UI">
-                    <TextBlock Text="Render-first for game hosts · Cloudflare for other proxied TCP" Foreground="#A7F3D0" FontSize="12" Margin="0,0,0,5"/>
+                    <TextBlock Text="Render-first for Riot · Cloudflare-only host list for Steam" Foreground="#A7F3D0" FontSize="12" Margin="0,0,0,5"/>
                     <TextBlock x:Name="GuideProgress" Foreground="#7DD3FC" FontSize="12" Margin="0,0,0,9"/>
                     <TextBlock x:Name="GuideTitle" Foreground="#FFFFFF" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,9"/>
                     <TextBlock x:Name="GuideBody" Foreground="#F8FAFC" FontSize="14" TextWrapping="Wrap" LineHeight="21"/>
@@ -1700,11 +1647,14 @@ $activateRouting = {
     $ErrorActionPreference = "Stop";
     try {
         if ($mode -eq "WiFi" -and $relayAddress) {
-            [AetherRelayProxy]::VerifyCredentials($relayAddress, $relayKey);
+            [AetherTransparentRelay]::VerifyCredentials($relayAddress, $relayKey);
+            $result.WorkerAddress = $null;
             if ($relayWorker) {
-                try { [AetherRelayProxy]::VerifyWorker($relayWorker, $relayKey); }
-                catch { $sync.LogQueue.Enqueue("Cloudflare Worker is unavailable; the Render relay will be used."); }
-            }
+                try {
+                    [AetherTransparentRelay]::VerifyWorker($relayWorker, $relayKey);
+                    $result.WorkerAddress = $relayWorker;
+                } catch { $sync.LogQueue.Enqueue("Cloudflare Worker key check failed; Cloudflare-only hostnames will stay on Wi-Fi."); }
+            } else { $sync.LogQueue.Enqueue("No Cloudflare Worker is configured; only Render-routed hostnames will use the relay."); }
         }
         $links = & ([scriptblock]::Create($linkDiscovery));
         $wifi = $links.Wifi;
@@ -1737,14 +1687,83 @@ $activateRouting = {
         $result.UsbIndex = $script:usbIndex;
         $result.UsbName = $script:usbName;
         $result.UsbIp = $script:usbIp;
-        $proxyStatePath = Join-Path ([IO.Path]::GetTempPath()) ("AetherRoute-Proxy-" + $PID + ".json");
+        $dnsStatePath = $null;
+        if ($mode -eq "WiFi" -and $relayAddress) {
+            $dnsSettings4 = Get-DnsClientServerAddress -InterfaceIndex $script:wifiIndex -AddressFamily IPv4 -ErrorAction Stop | Select-Object -First 1;
+            $dnsSettings6 = $null;
+            $ipv6DnsStateCaptured = $false;
+            try {
+                $dnsSettings6 = Get-DnsClientServerAddress -InterfaceIndex $script:wifiIndex -AddressFamily IPv6 -ErrorAction Stop | Select-Object -First 1;
+                $ipv6DnsStateCaptured = $true;
+            } catch {}
+            $dnsStatus4 = (& netsh.exe interface ipv4 show dnsservers "name=$($script:wifiName)" 2>&1 | Out-String);
+            if ($dnsStatus4 -match "DNS servers configured through DHCP:") { $dns4UsesDhcp = $true; }
+            elseif ($dnsStatus4 -match "Statically Configured DNS Servers:") { $dns4UsesDhcp = $false; }
+            else { throw "Could not determine whether Wi-Fi IPv4 DNS is static or DHCP; no DNS changes were made."; }
+            $dns6UsesDhcp = $false;
+            if ($ipv6DnsStateCaptured) {
+                $dnsStatus6 = (& netsh.exe interface ipv6 show dnsservers "name=$($script:wifiName)" 2>&1 | Out-String);
+                if ($dnsStatus6 -match "DNS servers configured through DHCP:") { $dns6UsesDhcp = $true; }
+                elseif ($dnsStatus6 -match "Statically Configured DNS Servers:") { $dns6UsesDhcp = $false; }
+                else { $ipv6DnsStateCaptured = $false; }
+            }
+            $dnsSnapshot = [pscustomobject]@{
+                InterfaceIndex = [int]$script:wifiIndex;
+                InterfaceAlias = [string]$script:wifiName;
+                IPv4Dhcp = [bool]$dns4UsesDhcp;
+                IPv4ServerAddresses = @($dnsSettings4.ServerAddresses);
+                IPv6Dhcp = [bool]$dns6UsesDhcp;
+                IPv6ServerAddresses = @($dnsSettings6.ServerAddresses);
+                IPv6StateCaptured = $ipv6DnsStateCaptured;
+                IPv6Changed = $false;
+            };
+            $dnsStatePath = Join-Path ([IO.Path]::GetTempPath()) ("AetherRoute-DNS-" + $PID + ".json");
+            [IO.File]::WriteAllText($dnsStatePath, ($dnsSnapshot | ConvertTo-Json -Compress -Depth 3), [Text.UTF8Encoding]::new($false));
+            $result.DnsSnapshot = $dnsSnapshot;
+            $result.DnsStatePath = $dnsStatePath;
+        }
         $watchdogPath = (Join-Path $env:TEMP "AetherWatchdog-$PID.ps1");
         $wIdxArg = if ($script:wifiIndex) { $script:wifiIndex } else { 0 };
         $uIdxArg = if ($script:usbIndex) { $script:usbIndex } else { 0 };
         $watchdogCode = @"
-param(`$ParentPID, `$WifiName, `$UsbName, `$WifiIndex, `$UsbIndex, `$RoutesFile, `$ProxyStateFile)
+param(`$ParentPID, `$WifiName, `$UsbName, `$WifiIndex, `$UsbIndex, `$RoutesFile, `$DnsStateFile)
 `$parent = Get-Process -Id `$ParentPID -ErrorAction SilentlyContinue
 if (`$parent) { `$parent.WaitForExit(); `$parent.Dispose() }
+if (`$DnsStateFile -and (Test-Path `$DnsStateFile)) {
+    try {
+        `$dnsState = Get-Content -LiteralPath `$DnsStateFile -Raw | ConvertFrom-Json -ErrorAction Stop
+        `$dnsNow4 = Get-DnsClientServerAddress -InterfaceIndex [int]`$dnsState.InterfaceIndex -AddressFamily IPv4 -ErrorAction Stop
+        `$dnsNowServers4 = @(`$dnsNow4.ServerAddresses)
+        if (`$dnsNowServers4.Count -eq 1 -and [string]::Equals([string]`$dnsNowServers4[0], '127.0.0.1', [StringComparison]::OrdinalIgnoreCase)) {
+            if ([bool]`$dnsState.IPv4Dhcp) {
+                netsh.exe interface ipv4 set dnsservers "name=`$(`$dnsState.InterfaceAlias)" source=dhcp | Out-Null
+                if (`$LASTEXITCODE -ne 0) { throw 'IPv4 DNS restore failed.' }
+            }
+            elseif (@(`$dnsState.IPv4ServerAddresses).Count -gt 0) { Set-DnsClientServerAddress -InterfaceIndex [int]`$dnsState.InterfaceIndex -ServerAddresses @(`$dnsState.IPv4ServerAddresses) -ErrorAction Stop }
+            else {
+                netsh.exe interface ipv4 set dnsservers "name=`$(`$dnsState.InterfaceAlias)" source=dhcp | Out-Null
+                if (`$LASTEXITCODE -ne 0) { throw 'IPv4 DNS restore failed.' }
+            }
+        }
+        if (`$dnsState.IPv6Changed) {
+            `$dnsNow6 = Get-DnsClientServerAddress -InterfaceIndex [int]`$dnsState.InterfaceIndex -AddressFamily IPv6 -ErrorAction Stop
+            `$dnsNowServers6 = @(`$dnsNow6.ServerAddresses)
+            if (`$dnsNowServers6.Count -eq 1 -and [string]::Equals([string]`$dnsNowServers6[0], '::1', [StringComparison]::OrdinalIgnoreCase)) {
+                if ([bool]`$dnsState.IPv6Dhcp) {
+                    netsh.exe interface ipv6 set dnsservers "name=`$(`$dnsState.InterfaceAlias)" source=dhcp | Out-Null
+                    if (`$LASTEXITCODE -ne 0) { throw 'IPv6 DNS restore failed.' }
+                }
+                elseif (@(`$dnsState.IPv6ServerAddresses).Count -gt 0) { Set-DnsClientServerAddress -InterfaceIndex [int]`$dnsState.InterfaceIndex -ServerAddresses @(`$dnsState.IPv6ServerAddresses) -ErrorAction Stop }
+                else {
+                    netsh.exe interface ipv6 set dnsservers "name=`$(`$dnsState.InterfaceAlias)" source=dhcp | Out-Null
+                    if (`$LASTEXITCODE -ne 0) { throw 'IPv6 DNS restore failed.' }
+                }
+            }
+        }
+        ipconfig /flushdns | Out-Null
+        Remove-Item -LiteralPath `$DnsStateFile -Force -ErrorAction SilentlyContinue
+    } catch {}
+}
 if (`$RoutesFile -and (Test-Path `$RoutesFile)) {
     `$ips = Get-Content -Path `$RoutesFile -ErrorAction SilentlyContinue
     foreach (`$ip in `$ips) {
@@ -1771,32 +1790,12 @@ if (`$UsbName) {
     Enable-NetAdapterLso -Name "`$UsbName" -IPv4 -ErrorAction SilentlyContinue | Out-Null
 }
 Remove-NetQosPolicy -Name "AetherRoute_Valorant_VIP" -Confirm:`$false -ErrorAction SilentlyContinue | Out-Null
-if (`$ProxyStateFile -and (Test-Path `$ProxyStateFile)) {
-    try {
-        `$proxyState = Get-Content -LiteralPath `$ProxyStateFile -Raw | ConvertFrom-Json -ErrorAction Stop
-        `$proxySettings = Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings' -ErrorAction Stop
-        if ([string]::Equals([string]`$proxySettings.ProxyServer, '127.0.0.1:18775', [StringComparison]::OrdinalIgnoreCase)) {
-            if (`$proxyState.ProxyServerExists) {
-                Set-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings' -Name ProxyServer -Value ([string]`$proxyState.ProxyServer) -ErrorAction Stop
-            } else {
-                Remove-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings' -Name ProxyServer -ErrorAction SilentlyContinue
-            }
-            if (`$proxyState.ProxyEnableExists) {
-                Set-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings' -Name ProxyEnable -Value ([int]`$proxyState.ProxyEnable) -ErrorAction Stop
-            } else {
-                Remove-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings' -Name ProxyEnable -ErrorAction SilentlyContinue
-            }
-            Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class AetherWatchdogProxy { [DllImport("wininet.dll")] private static extern bool InternetSetOption(IntPtr h, int o, IntPtr b, int n); public static void Refresh() { InternetSetOption(IntPtr.Zero, 39, IntPtr.Zero, 0); InternetSetOption(IntPtr.Zero, 37, IntPtr.Zero, 0); } }' -ErrorAction SilentlyContinue
-            [AetherWatchdogProxy]::Refresh()
-        }
-    } catch {}
-    Remove-Item -LiteralPath `$ProxyStateFile -Force -ErrorAction SilentlyContinue
-}
 Remove-Item `$MyInvocation.MyCommand.Path -Force -ErrorAction SilentlyContinue
 "@
         Set-Content -LiteralPath $watchdogPath -Value $watchdogCode -ErrorAction Stop;
         $result.WatchdogPath = $watchdogPath;
-        $result.Watchdog = Start-Process powershell.exe -WindowStyle Hidden -PassThru -ErrorAction Stop -ArgumentList "-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$watchdogPath`" -ParentPID $PID -WifiName `"$($script:wifiName)`" -UsbName `"$($script:usbName)`" -WifiIndex $wIdxArg -UsbIndex $uIdxArg -RoutesFile `"$routesFile`" -ProxyStateFile `"$proxyStatePath`"";
+        $dnsStateArg = if ($dnsStatePath) { "-DnsStateFile `"$dnsStatePath`"" } else { "" };
+        $result.Watchdog = Start-Process powershell.exe -WindowStyle Hidden -PassThru -ErrorAction Stop -ArgumentList "-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$watchdogPath`" -ParentPID $PID -WifiName `"$($script:wifiName)`" -UsbName `"$($script:usbName)`" -WifiIndex $wIdxArg -UsbIndex $uIdxArg -RoutesFile `"$routesFile`" $dnsStateArg";
 
         $result.NeedsRestore = $true;
         Remove-Item -LiteralPath $routesFile -Force -ErrorAction SilentlyContinue;
@@ -1900,11 +1899,25 @@ function Complete-RoutingActivation {
         $script:usbName = $result.UsbName;
         $script:usbIp = $result.UsbIp;
     }
+    if ($result.DnsSnapshot) {
+        $script:relayDnsSnapshot = $result.DnsSnapshot;
+        $script:relayDnsStatePath = $result.DnsStatePath;
+    }
     if ($result.Error) {
         if ($result.NeedsRestore) { Restore-Network; }
-        elseif ($script:watchdogPath) {
-            Remove-Item -LiteralPath $script:watchdogPath -Force -ErrorAction SilentlyContinue;
-            $script:watchdogPath = $null;
+        else {
+            if ($script:watchdog) {
+                try { $script:watchdog.Kill(); [void]$script:watchdog.WaitForExit(500); } catch {}
+                $script:watchdog.Dispose();
+                $script:watchdog = $null;
+            }
+            if ($script:watchdogPath) {
+                Remove-Item -LiteralPath $script:watchdogPath -Force -ErrorAction SilentlyContinue;
+                $script:watchdogPath = $null;
+            }
+            if ($script:relayDnsStatePath) { Remove-Item -LiteralPath $script:relayDnsStatePath -Force -ErrorAction SilentlyContinue; }
+            $script:relayDnsStatePath = $null;
+            $script:relayDnsSnapshot = $null;
         }
         $BtnActivate.IsEnabled = $true;
         $BtnActivate.Content = "ACTIVATE ROUTING";
@@ -1918,14 +1931,23 @@ function Complete-RoutingActivation {
     if ($mode -eq "WiFi" -and $script:relayOptions.Enabled) {
         try {
             $key = Get-RelaySecret $script:relayOptions.ProtectedSecret;
-            $script:relayProxy = [AetherRelayProxy]::new($script:relayOptions.Address, $script:relayOptions.WorkerAddress, $key, $script:defaultDomainsPath, $script:customDomainsPath, $script:defaultDirectDomainsPath, $script:directDomainsPath, $script:renderOnlyDomainsPath, $script:sync.LogQueue);
-            try { [void](Enable-AetherSystemProxy); }
-            catch { Log "Relay is listening, but Windows could not enable the automatic HTTP proxy: $($_.Exception.GetBaseException().Message)"; }
-            Log "Listed game domains use Render first; Chess.com uses Render only. Other proxied TCP domains use Cloudflare; direct bypasses and UDP stay direct.";
+            $upstreamDns = @($script:relayDnsSnapshot.IPv4ServerAddresses);
+            $workerAddress = [string]$result.WorkerAddress;
+            $script:transparentRelay = [AetherTransparentRelay]::new($script:relayOptions.Address, $workerAddress, $key, $script:defaultDomainsPath, $script:customDomainsPath, $script:defaultDirectDomainsPath, $script:directDomainsPath, $script:renderOnlyDomainsPath, $script:cloudflareOnlyDomainsPath, $upstreamDns, $script:sync.LogQueue);
+            if ($script:transparentRelay.Ipv6DnsAvailable -and $script:relayDnsSnapshot.IPv6StateCaptured) {
+                $script:relayDnsSnapshot.IPv6Changed = $true;
+                [IO.File]::WriteAllText($script:relayDnsStatePath, ($script:relayDnsSnapshot | ConvertTo-Json -Compress -Depth 3), [Text.UTF8Encoding]::new($false));
+                Set-DnsClientServerAddress -InterfaceIndex $script:wifiIndex -ServerAddresses @("::1") -ErrorAction Stop;
+            } else {
+                Log "IPv6 DNS could not be redirected; IPv6 traffic may bypass the relay.";
+            }
+            Set-DnsClientServerAddress -InterfaceIndex $script:wifiIndex -ServerAddresses @("127.0.0.1") -ErrorAction Stop;
+            ipconfig /flushdns | Out-Null;
+            Log "Wi-Fi DNS now sends routed TCP hostnames to the transparent relay; direct bypasses and UDP stay direct.";
         } catch {
             Restore-Network;
             $LockStatus.Text = "IDLE • Relay startup failed";
-            Log "ERROR: Could not start the relay. Check your saved key and whether port 18775 is in use.";
+            Log "ERROR: Could not start the DNS/TLS relay or set Wi-Fi DNS. Check ports 53, 80, 443, 5223 and run as Administrator.";
             return;
         }
     }
@@ -1939,7 +1961,7 @@ function Complete-RoutingActivation {
         $LockStatus.Text = "ACTIVE • Sniffing Game UDP...";
         $LockStatus.Foreground = Set-Brush "#FDE68A";
     } elseif ($mode -eq "WiFi") {
-        $LockStatus.Text = if ($script:relayProxy -and $script:systemProxyManaged) { "LOCAL TCP PROXY READY • Windows proxy on" } elseif ($script:relayProxy) { "LOCAL TCP PROXY READY • Windows proxy unchanged" } else { "ACTIVE • Wi-Fi Only Mode" };
+        $LockStatus.Text = if ($script:transparentRelay) { "ACTIVE • Transparent relay ready" } else { "ACTIVE • Wi-Fi Only Mode" };
         $LockStatus.Foreground = Set-Brush "#A7F3D0";
     } else {
         $LockStatus.Text = "ACTIVE • Ethernet/USB Only Mode";
@@ -2038,7 +2060,6 @@ $timer.Start();
 $window.Add_ContentRendered({
     if ($script:startupBenchmarkStarted) { return; }
     $script:startupBenchmarkStarted = $true;
-    Repair-StaleAetherProxy;
     Read-RelayProfile;
     Start-LinkBenchmark;
 });

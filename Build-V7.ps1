@@ -13,8 +13,12 @@ $required = @(
     $automation,
     (Join-Path $root 'AetherRouteHost.cs'),
     (Join-Path $root 'AetherGlass.cs'),
-    (Join-Path $root 'AetherRelayProxy.cs'),
+    (Join-Path $root 'AetherTransparentRelay.cs'),
     (Join-Path $root 'AetherRoute_V7.ps1'),
+    (Join-Path $root 'domains.txt'),
+    (Join-Path $root 'direct-domains.txt'),
+    (Join-Path $root 'render-only-domains.txt'),
+    (Join-Path $root 'cloudflare-only-domains.txt'),
     (Join-Path $root 'logo.ico'),
     (Join-Path $root 'app.manifest'),
     (Join-Path $root 'assets\render\render-guide.png'),
@@ -43,7 +47,7 @@ $arguments = @(
     "/out:$outputPath",
     (Join-Path $root 'AetherRouteHost.cs'),
     (Join-Path $root 'AetherGlass.cs'),
-    (Join-Path $root 'AetherRelayProxy.cs')
+    (Join-Path $root 'AetherTransparentRelay.cs')
 )
 
 Push-Location $root
