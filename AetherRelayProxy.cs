@@ -11,10 +11,23 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Runtime.InteropServices;
 
 public sealed class AetherRelayProxy : IDisposable
 {
     public const int Port = 18775;
+    private const int InternetOptionSettingsChanged = 39;
+    private const int InternetOptionRefresh = 37;
+
+    [DllImport("wininet.dll", SetLastError = true)]
+    private static extern bool InternetSetOption(IntPtr internet, int option, IntPtr buffer, int bufferLength);
+
+    public static void RefreshSystemProxySettings()
+    {
+        InternetSetOption(IntPtr.Zero, InternetOptionSettingsChanged, IntPtr.Zero, 0);
+        InternetSetOption(IntPtr.Zero, InternetOptionRefresh, IntPtr.Zero, 0);
+    }
+
     private readonly Uri fallbackEndpoint;
     private readonly Uri workerEndpoint;
     private readonly string key;

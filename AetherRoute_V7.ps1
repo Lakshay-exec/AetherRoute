@@ -43,6 +43,47 @@ if (-not ("AetherRelayProxy" -as [type])) {
 
         <DropShadowEffect x:Key="TextLegibilityShadow" ShadowDepth="1" BlurRadius="4" Opacity="0.65" Color="#000000"/>
 
+        <Style TargetType="{x:Type ScrollBar}">
+            <Setter Property="Width" Value="7"/>
+            <Setter Property="MinWidth" Value="7"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ScrollBar}">
+                        <Grid Background="Transparent">
+                            <Track x:Name="PART_Track" Orientation="{TemplateBinding Orientation}" IsDirectionReversed="True">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0" Focusable="False"/>
+                                </Track.DecreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb>
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Border x:Name="ThumbSurface" Background="#607C8B9B" CornerRadius="4" Margin="1,2"/>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="ThumbSurface" Property="Background" Value="#A6C5D2E0"/>
+                                                    </Trigger>
+                                                    <Trigger Property="IsDragging" Value="True">
+                                                        <Setter TargetName="ThumbSurface" Property="Background" Value="#D9E2E8F0"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0" Focusable="False"/>
+                                </Track.IncreaseRepeatButton>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style TargetType="Button" x:Key="GlassRectBtn">
             <Setter Property="Background" Value="#24FFFFFF"/>
             <Setter Property="Foreground" Value="#FFFFFF"/>
@@ -387,7 +428,7 @@ if (-not ("AetherRelayProxy" -as [type])) {
                                 <PasswordBox x:Name="RelaySecret" Background="Transparent" BorderThickness="0" Foreground="White"
                                              CaretBrush="White" Padding="9,6"/>
                             </Border>
-                            <TextBlock Text="Activate first and wait for LOCAL TCP PROXY READY. Then set the app or Windows HTTP proxy to 127.0.0.1:18775. Turn the Windows proxy off before closing AetherRoute. Save stores relay details for this Windows account even if a key check fails."
+                            <TextBlock Text="When Wi-Fi relay routing starts, AetherRoute turns on the Windows HTTP proxy at 127.0.0.1:18775 and restores your previous proxy setting when routing stops. This works for apps that honor the Windows HTTP proxy; it does not carry Valorant gameplay or voice UDP. Save keeps your relay details even if a key check fails."
                                        TextWrapping="Wrap" Foreground="#E2E8F0" Margin="0,8,0,4"/>
                             <TextBlock Text="Custom game domains and direct CDN bypasses can be set below. Apps must support HTTP CONNECT."
                                        TextWrapping="Wrap" Foreground="#FDE68A"/>
@@ -552,6 +593,10 @@ $script:relayOptions = $null;
 $script:relayProxy = $null;
 $script:relayCheck = $null;
 $script:relayProfilePath = Join-Path ([Environment]::GetFolderPath("LocalApplicationData")) "AetherRoute\relay-personal.json";
+$script:proxyRegistryPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings";
+$script:proxyStatePath = Join-Path ([IO.Path]::GetTempPath()) ("AetherRoute-Proxy-" + [PID] + ".json");
+$script:systemProxySnapshot = $null;
+$script:systemProxyManaged = $false;
 $script:customDomainsPath = Join-Path ([Environment]::GetFolderPath("LocalApplicationData")) "AetherRoute\custom-domains.txt";
 $script:directDomainsPath = Join-Path ([Environment]::GetFolderPath("LocalApplicationData")) "AetherRoute\direct-domains.txt";
 $script:domainsDirectory = $PSScriptRoot;
@@ -893,6 +938,10 @@ function Start-LinkBenchmark {
 
 function Restore-Network {
     if ($script:activation) { return; }
+    if (-not (Restore-AetherSystemProxy)) {
+        $LockStatus.Text = "ACTIVE • Windows proxy restore failed; retry deactivation";
+        return;
+    }
     if ($script:relayProxy) {
         $script:relayProxy.Dispose();
         $script:relayProxy = $null;
@@ -1011,6 +1060,109 @@ $BtnModeWifi.Add_Click({ Select-RoutingMode "WiFi"; });
 
 function Update-RelayLabel {
     $BtnTetherless.Content = if ($script:relayOptions.Enabled) { "Tetherless relay · On" } else { "Tetherless relay · Off" };
+}
+
+function Get-SystemProxySnapshot {
+    $key = Get-Item -LiteralPath $script:proxyRegistryPath -ErrorAction Stop;
+    $names = @($key.GetValueNames());
+    return [pscustomobject]@{
+        ProxyEnableExists = ($names -contains "ProxyEnable");
+        ProxyEnable = [int]$key.GetValue("ProxyEnable", 0);
+        ProxyServerExists = ($names -contains "ProxyServer");
+        ProxyServer = [string]$key.GetValue("ProxyServer", "");
+    };
+}
+
+function Restore-SystemProxySnapshot($snapshot) {
+    if ($snapshot.ProxyServerExists) {
+        Set-ItemProperty -LiteralPath $script:proxyRegistryPath -Name "ProxyServer" -Value ([string]$snapshot.ProxyServer) -ErrorAction Stop | Out-Null;
+    } else {
+        Remove-ItemProperty -LiteralPath $script:proxyRegistryPath -Name "ProxyServer" -ErrorAction SilentlyContinue;
+    }
+    if ($snapshot.ProxyEnableExists) {
+        Set-ItemProperty -LiteralPath $script:proxyRegistryPath -Name "ProxyEnable" -Value ([int]$snapshot.ProxyEnable) -ErrorAction Stop | Out-Null;
+    } else {
+        Remove-ItemProperty -LiteralPath $script:proxyRegistryPath -Name "ProxyEnable" -ErrorAction SilentlyContinue;
+    }
+    [AetherRelayProxy]::RefreshSystemProxySettings();
+}
+
+function Enable-AetherSystemProxy {
+    $snapshot = Get-SystemProxySnapshot;
+    $localEndpoint = "127.0.0.1:18775";
+    if ($snapshot.ProxyEnable -eq 1 -and -not [string]::Equals($snapshot.ProxyServer.Trim(), $localEndpoint, [StringComparison]::OrdinalIgnoreCase)) {
+        Log "Windows already has another active proxy; AetherRoute left that setting unchanged.";
+        return $false;
+    }
+
+    # Do not restore a dead AetherRoute endpoint as enabled when this session ends.
+    if ($snapshot.ProxyEnable -eq 1 -and [string]::Equals($snapshot.ProxyServer.Trim(), $localEndpoint, [StringComparison]::OrdinalIgnoreCase)) {
+        $snapshot.ProxyEnable = 0;
+        $snapshot.ProxyEnableExists = $true;
+    }
+    $script:systemProxySnapshot = $snapshot;
+    $script:systemProxyManaged = $true;
+    try {
+        [IO.File]::WriteAllText($script:proxyStatePath, ($snapshot | ConvertTo-Json -Compress), [Text.UTF8Encoding]::new($false));
+        Set-ItemProperty -LiteralPath $script:proxyRegistryPath -Name "ProxyServer" -Value $localEndpoint -ErrorAction Stop | Out-Null;
+        Set-ItemProperty -LiteralPath $script:proxyRegistryPath -Name "ProxyEnable" -Value 1 -ErrorAction Stop | Out-Null;
+        [AetherRelayProxy]::RefreshSystemProxySettings();
+        Log "Windows HTTP proxy enabled automatically at $localEndpoint.";
+        return $true;
+    } catch {
+        $restored = $false;
+        try { Restore-SystemProxySnapshot $snapshot; $restored = $true; } catch {}
+        if ($restored) {
+            $script:systemProxySnapshot = $null;
+            $script:systemProxyManaged = $false;
+            Remove-Item -LiteralPath $script:proxyStatePath -Force -ErrorAction SilentlyContinue;
+        }
+        throw;
+    }
+}
+
+function Restore-AetherSystemProxy {
+    if (-not $script:systemProxyManaged -or -not $script:systemProxySnapshot) { return $true; }
+    try {
+        $current = Get-SystemProxySnapshot;
+        if ([string]::Equals($current.ProxyServer.Trim(), "127.0.0.1:18775", [StringComparison]::OrdinalIgnoreCase)) {
+            Restore-SystemProxySnapshot $script:systemProxySnapshot;
+            Log "Windows proxy returned to its previous setting.";
+        } else {
+            Log "Windows proxy changed during the session; the newer setting was left alone.";
+        }
+    } catch {
+        Log "Could not restore the previous Windows proxy setting. Windows proxy is still pointed at the AetherRoute endpoint only if its value remains unchanged.";
+        return $false;
+    }
+    Remove-Item -LiteralPath $script:proxyStatePath -Force -ErrorAction SilentlyContinue;
+    $script:systemProxySnapshot = $null;
+    $script:systemProxyManaged = $false;
+    return $true;
+}
+
+function Repair-StaleAetherProxy {
+    try {
+        $current = Get-SystemProxySnapshot;
+        if ($current.ProxyEnable -ne 1 -or -not [string]::Equals($current.ProxyServer.Trim(), "127.0.0.1:18775", [StringComparison]::OrdinalIgnoreCase)) { return; }
+        $client = [System.Net.Sockets.TcpClient]::new();
+        $connected = $false;
+        try {
+            $pending = $client.BeginConnect([System.Net.IPAddress]::Loopback, 18775, $null, $null);
+            if ($pending.AsyncWaitHandle.WaitOne(350)) {
+                try { $client.EndConnect($pending); $connected = $client.Connected; } catch {}
+            }
+        } finally {
+            $client.Close();
+        }
+        if (-not $connected) {
+            Set-ItemProperty -LiteralPath $script:proxyRegistryPath -Name "ProxyEnable" -Value 0 -ErrorAction Stop;
+            [AetherRelayProxy]::RefreshSystemProxySettings();
+            Log "Disabled a stale AetherRoute proxy setting; direct Wi-Fi browsing is restored.";
+        }
+    } catch {
+        Log "Could not check for a stale AetherRoute proxy setting.";
+    }
 }
 
 function Read-RelayProfile {
@@ -1257,32 +1409,58 @@ function Start-RelayKeyCheck($profileToSave) {
         $RelayIssue.Text = if ($profileToSave) { "Settings saved, but relay details need fixing: $message" } else { $message };
         return;
     }
-    $ps = [PowerShell]::Create();
+    $runspace = $null;
+    $ps = $null;
     try {
+        $runspace = [System.Management.Automation.Runspaces.RunspaceFactory]::CreateRunspace();
+        $runspace.ApartmentState = [System.Threading.ApartmentState]::MTA;
+        $runspace.ThreadOptions = [System.Management.Automation.Runspaces.PSThreadOptions]::ReuseThread;
+        $runspace.Open();
+        $ps = [PowerShell]::Create();
+        $ps.Runspace = $runspace;
         [void]$ps.AddScript({
             param($address, $workerAddress, $key)
-            try {
-                if ($workerAddress) { [AetherRelayProxy]::VerifyWorker($workerAddress, $key); }
-                [AetherRelayProxy]::VerifyCredentials($address, $key);
+            $workerFailure = "";
+            $renderFailure = "";
+            if ($workerAddress) {
+                try { [AetherRelayProxy]::VerifyWorker($workerAddress, $key); }
+                catch { $workerFailure = $_.Exception.GetBaseException().Message; }
             }
-            catch { $_.Exception.GetBaseException().Message; }
+            try { [AetherRelayProxy]::VerifyCredentials($address, $key); }
+            catch { $renderFailure = $_.Exception.GetBaseException().Message; }
+            [pscustomobject]@{ RenderFailure = $renderFailure; WorkerFailure = $workerFailure }
         }).AddArgument($address).AddArgument($workerAddress).AddArgument($key);
-        $script:relayCheck = @{ PowerShell = $ps; Handle = $ps.BeginInvoke(); Profile = $profileToSave };
+        $handle = $ps.BeginInvoke();
+        $script:relayCheck = @{ PowerShell = $ps; Runspace = $runspace; Handle = $handle; Profile = $profileToSave; Secret = $key };
         Set-RelayCheckPending $true;
         $RelayIssue.Text = "Checking key. A sleeping Render service may take a minute to start...";
     } catch {
-        $ps.Dispose();
-        $RelayIssue.Text = if ($profileToSave) { "Settings saved, but the key check could not start." } else { "Could not start the key check." };
+        if ($ps) { $ps.Dispose(); }
+        if ($runspace) { try { $runspace.Close(); } catch {}; $runspace.Dispose(); }
+        $message = $_.Exception.GetBaseException().Message;
+        if ($key) { $message = $message.Replace($key, "[hidden]"); }
+        $RelayIssue.Text = if ($profileToSave) { "Settings saved, but the key check could not start: $message" } else { "Could not start the key check: $message" };
     }
 }
 
 function Complete-RelayKeyCheck {
     $job = $script:relayCheck;
     if (-not $job -or -not $job.Handle.IsCompleted) { return; }
-    try { $failure = @($job.PowerShell.EndInvoke($job.Handle)) -join " "; }
-    catch { $failure = "The key check could not complete. Try again."; }
+    $check = $null;
+    $failure = "";
+    try {
+        $outputs = @($job.PowerShell.EndInvoke($job.Handle));
+        $check = $outputs | Where-Object { $null -ne $_.PSObject.Properties["RenderFailure"] } | Select-Object -Last 1;
+        if (-not $check) { throw "The background key check returned no result."; }
+    }
+    catch {
+        $message = $_.Exception.GetBaseException().Message;
+        if ($job.Secret) { $message = $message.Replace($job.Secret, "[hidden]"); }
+        $failure = "Key check could not complete: $message";
+    }
     finally {
         $job.PowerShell.Dispose();
+        if ($job.Runspace) { try { $job.Runspace.Close(); } catch {}; $job.Runspace.Dispose(); }
         $script:relayCheck = $null;
         Set-RelayCheckPending $false;
     }
@@ -1292,10 +1470,17 @@ function Complete-RelayKeyCheck {
         } else {
             $RelayIssue.Text = $failure;
         }
-    } elseif ($job.Profile) {
-        Complete-RelaySave $job.Profile;
+    } elseif ($check.RenderFailure) {
+        $failure = [string]$check.RenderFailure;
+        if ($check.WorkerFailure) { $failure += " Cloudflare Worker check: $($check.WorkerFailure)"; }
+        if ($job.Profile) { $RelayIssue.Text = "Settings saved, but the Render relay check failed: $failure"; }
+        else { $RelayIssue.Text = "Render relay check failed: $failure"; }
     } else {
-        $RelayIssue.Text = "Key accepted by the relay.";
+        if ($check.WorkerFailure) {
+            Log "Render accepted the relay key; Cloudflare check failed, so Render fallback remains available: $($check.WorkerFailure)";
+        }
+        if ($job.Profile) { Complete-RelaySave $job.Profile; }
+        else { $RelayIssue.Text = if ($check.WorkerFailure) { "Render accepted the key. Cloudflare Worker check failed; Render fallback remains available." } else { "Render accepted the relay key." }; }
     }
 }
 
@@ -1368,7 +1553,7 @@ $renderGuideSteps = @(
     },
     @{
         Title = "Route your browser through AetherRoute"
-        Body = "AetherRoute does not change Windows proxy settings. To test Chess.com in Edge or Chrome, start the relay and activate routing, then open Windows Settings → Network & Internet → Proxy → Manual proxy setup. Turn on Use a proxy server and set Address 127.0.0.1 and Port 18775. This affects other apps that follow the Windows proxy too, so turn it off when you deactivate the relay."
+        Body = "When Wi-Fi-only relay routing is active, AetherRoute automatically sets the Windows HTTP proxy to 127.0.0.1:18775 and restores the previous setting when routing stops. Edge and Chrome follow this setting. It does not tunnel Valorant's UDP gameplay or voice traffic."
     },
     @{
         Title = "Sign in to Cloudflare from the project folder"
@@ -1573,11 +1758,12 @@ $activateRouting = {
         $result.UsbIndex = $script:usbIndex;
         $result.UsbName = $script:usbName;
         $result.UsbIp = $script:usbIp;
+        $proxyStatePath = Join-Path ([IO.Path]::GetTempPath()) ("AetherRoute-Proxy-" + [PID] + ".json");
         $watchdogPath = (Join-Path $env:TEMP "AetherWatchdog-$PID.ps1");
         $wIdxArg = if ($script:wifiIndex) { $script:wifiIndex } else { 0 };
         $uIdxArg = if ($script:usbIndex) { $script:usbIndex } else { 0 };
         $watchdogCode = @"
-param(`$ParentPID, `$WifiName, `$UsbName, `$WifiIndex, `$UsbIndex, `$RoutesFile)
+param(`$ParentPID, `$WifiName, `$UsbName, `$WifiIndex, `$UsbIndex, `$RoutesFile, `$ProxyStateFile)
 `$parent = Get-Process -Id `$ParentPID -ErrorAction SilentlyContinue
 if (`$parent) { `$parent.WaitForExit(); `$parent.Dispose() }
 if (`$RoutesFile -and (Test-Path `$RoutesFile)) {
@@ -1606,11 +1792,32 @@ if (`$UsbName) {
     Enable-NetAdapterLso -Name "`$UsbName" -IPv4 -ErrorAction SilentlyContinue | Out-Null
 }
 Remove-NetQosPolicy -Name "AetherRoute_Valorant_VIP" -Confirm:`$false -ErrorAction SilentlyContinue | Out-Null
+if (`$ProxyStateFile -and (Test-Path `$ProxyStateFile)) {
+    try {
+        `$proxyState = Get-Content -LiteralPath `$ProxyStateFile -Raw | ConvertFrom-Json -ErrorAction Stop
+        `$proxySettings = Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings' -ErrorAction Stop
+        if ([string]::Equals([string]`$proxySettings.ProxyServer, '127.0.0.1:18775', [StringComparison]::OrdinalIgnoreCase)) {
+            if (`$proxyState.ProxyServerExists) {
+                Set-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings' -Name ProxyServer -Value ([string]`$proxyState.ProxyServer) -ErrorAction Stop
+            } else {
+                Remove-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings' -Name ProxyServer -ErrorAction SilentlyContinue
+            }
+            if (`$proxyState.ProxyEnableExists) {
+                Set-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings' -Name ProxyEnable -Value ([int]`$proxyState.ProxyEnable) -ErrorAction Stop
+            } else {
+                Remove-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings' -Name ProxyEnable -ErrorAction SilentlyContinue
+            }
+            Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class AetherWatchdogProxy { [DllImport("wininet.dll")] private static extern bool InternetSetOption(IntPtr h, int o, IntPtr b, int n); public static void Refresh() { InternetSetOption(IntPtr.Zero, 39, IntPtr.Zero, 0); InternetSetOption(IntPtr.Zero, 37, IntPtr.Zero, 0); } }' -ErrorAction SilentlyContinue
+            [AetherWatchdogProxy]::Refresh()
+        }
+    } catch {}
+    Remove-Item -LiteralPath `$ProxyStateFile -Force -ErrorAction SilentlyContinue
+}
 Remove-Item `$MyInvocation.MyCommand.Path -Force -ErrorAction SilentlyContinue
 "@
         Set-Content -LiteralPath $watchdogPath -Value $watchdogCode -ErrorAction Stop;
         $result.WatchdogPath = $watchdogPath;
-        $result.Watchdog = Start-Process powershell.exe -WindowStyle Hidden -PassThru -ErrorAction Stop -ArgumentList "-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$watchdogPath`" -ParentPID $PID -WifiName `"$($script:wifiName)`" -UsbName `"$($script:usbName)`" -WifiIndex $wIdxArg -UsbIndex $uIdxArg -RoutesFile `"$routesFile`"";
+        $result.Watchdog = Start-Process powershell.exe -WindowStyle Hidden -PassThru -ErrorAction Stop -ArgumentList "-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$watchdogPath`" -ParentPID $PID -WifiName `"$($script:wifiName)`" -UsbName `"$($script:usbName)`" -WifiIndex $wIdxArg -UsbIndex $uIdxArg -RoutesFile `"$routesFile`" -ProxyStateFile `"$proxyStatePath`"";
 
         $result.NeedsRestore = $true;
         Remove-Item -LiteralPath $routesFile -Force -ErrorAction SilentlyContinue;
@@ -1733,6 +1940,8 @@ function Complete-RoutingActivation {
         try {
             $key = Get-RelaySecret $script:relayOptions.ProtectedSecret;
             $script:relayProxy = [AetherRelayProxy]::new($script:relayOptions.Address, $script:relayOptions.WorkerAddress, $key, $script:defaultDomainsPath, $script:customDomainsPath, $script:defaultDirectDomainsPath, $script:directDomainsPath, $script:renderOnlyDomainsPath, $script:sync.LogQueue);
+            try { [void](Enable-AetherSystemProxy); }
+            catch { Log "Relay is listening, but Windows could not enable the automatic HTTP proxy: $($_.Exception.GetBaseException().Message)"; }
             Log "Listed game domains use Render first; Chess.com uses Render only. Other proxied TCP domains use Cloudflare; direct bypasses and UDP stay direct.";
         } catch {
             Restore-Network;
@@ -1751,7 +1960,7 @@ function Complete-RoutingActivation {
         $LockStatus.Text = "ACTIVE • Sniffing Game UDP...";
         $LockStatus.Foreground = Set-Brush "#FDE68A";
     } elseif ($mode -eq "WiFi") {
-        $LockStatus.Text = if ($script:relayProxy) { "LOCAL TCP PROXY READY" } else { "ACTIVE • Wi-Fi Only Mode" };
+        $LockStatus.Text = if ($script:relayProxy -and $script:systemProxyManaged) { "LOCAL TCP PROXY READY • Windows proxy on" } elseif ($script:relayProxy) { "LOCAL TCP PROXY READY • Windows proxy unchanged" } else { "ACTIVE • Wi-Fi Only Mode" };
         $LockStatus.Foreground = Set-Brush "#A7F3D0";
     } else {
         $LockStatus.Text = "ACTIVE • Ethernet/USB Only Mode";
@@ -1850,6 +2059,7 @@ $timer.Start();
 $window.Add_ContentRendered({
     if ($script:startupBenchmarkStarted) { return; }
     $script:startupBenchmarkStarted = $true;
+    Repair-StaleAetherProxy;
     Read-RelayProfile;
     Start-LinkBenchmark;
 });

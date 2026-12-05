@@ -10,9 +10,9 @@ A Windows split-routing app with Wi-Fi-only dual relays, an HTTP CONNECT proxy, 
 - Lets you copy a research prompt for your AI agent, then validate and save the exact hostnames it returns.
 - Encrypts the relay key in a per-Windows-user profile. The key is never included in this repository.
 
-The relay listens at `127.0.0.1:18775`. Activate routing first and wait for **LOCAL TCP PROXY READY**. Then set a supported app's HTTP proxy to that address. For Edge and Chrome, Windows **Settings → Network & Internet → Proxy → Manual proxy setup** can set address `127.0.0.1` and port `18775` (the port is `18775`, not `18755`). Turn the Windows proxy off before you deactivate or close AetherRoute, or traffic will be sent to a stopped local proxy. Apps that ignore HTTP proxy settings will continue to connect directly.
+The relay listens at `127.0.0.1:18775`. In Wi-Fi-only relay mode, AetherRoute enables the per-user Windows HTTP/HTTPS proxy after the local listener is ready, then restores the prior setting when routing stops. A watchdog also restores it if the app exits unexpectedly. If another proxy is already enabled, AetherRoute leaves it unchanged. Browsers and other apps that follow Windows' HTTP proxy can use the relay. This is not a transparent VPN: apps that ignore HTTP proxy settings connect directly, and UDP gameplay and voice traffic stay direct. In particular, this proxy does not carry Valorant gameplay or voice UDP.
 
-Chess.com's matchmaking uses a persistent real-time connection. This build routes its site and image hostnames through Render to avoid the direct Wi-Fi TLS inspection observed on the affected network. It can only help when the browser is using AetherRoute's local proxy and the Render relay is reachable. Render is also subject to its monthly outbound bandwidth allowance, so these domains use Render only while Chess.com is in use.
+Chess.com's matchmaking uses a persistent real-time connection. Its site and image hostnames use Render only to avoid the direct Wi-Fi TLS inspection observed on the affected network. It can help only while the browser follows the automatic Windows proxy and the Render relay is reachable. Render is also subject to its monthly outbound bandwidth allowance, so these domains use Render only while Chess.com is in use.
 
 ## Build and run
 

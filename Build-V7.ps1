@@ -1,5 +1,11 @@
+param([string]$OutputFileName = 'AetherRoute_V7.exe')
+
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
+$outputPath = Join-Path $root $OutputFileName
+if ([IO.Path]::GetFileName($OutputFileName) -ne $OutputFileName) {
+    throw 'OutputFileName must be a file name in the project folder.'
+}
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $automation = Join-Path $env:WINDIR 'Microsoft.Net\assembly\GAC_MSIL\System.Management.Automation\v4.0_3.0.0.0__31bf3856ad364e35\System.Management.Automation.dll'
 $required = @(
@@ -34,7 +40,7 @@ $arguments = @(
     "/resource:$root\assets\render\render-health.png,render-health.png",
     "/reference:$automation",
     '/reference:System.Windows.Forms.dll',
-    "/out:$root\AetherRoute_V7.exe",
+    "/out:$outputPath",
     (Join-Path $root 'AetherRouteHost.cs'),
     (Join-Path $root 'AetherGlass.cs'),
     (Join-Path $root 'AetherRelayProxy.cs')
@@ -50,4 +56,4 @@ try {
     Pop-Location
 }
 
-Write-Host "Built $root\AetherRoute_V7.exe"
+Write-Host "Built $outputPath"
