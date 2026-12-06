@@ -32,11 +32,27 @@ public sealed class AetherTransparentRelay : IDisposable
     private readonly TcpListener tlsListener = new TcpListener(IPAddress.Loopback, 443);
     private readonly TcpListener altTlsListener = new TcpListener(IPAddress.Loopback, 5223);
     private readonly CancellationTokenSource shutdown = new CancellationTokenSource();
-    private readonly SemaphoreSlim slots = new SemaphoreSlim(48);
+    private readonly CancellationToken shutdownToken;
+    private readonly SemaphoreSlim slots = new SemaphoreSlim(128);
     private readonly ConcurrentDictionary<string, DateTime> workerRetryAfter = new ConcurrentDictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
     private readonly object dnsSendLock = new object();
+    private int disposed;
     private bool httpListenerStarted;
     public bool Ipv6DnsAvailable { get; private set; }
+
+    static AetherTransparentRelay()
+    {
+        try
+        {
+            ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | (SecurityProtocolType)12288;
+        }
+        catch
+        {
+            ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
+        }
+        ServicePointManager.DefaultConnectionLimit = 128;
+        ServicePointManager.Expect100Continue = false;
+    }
 
     public static Uri Validate(string address, string secret)
     {
@@ -126,6 +142,7 @@ public sealed class AetherTransparentRelay : IDisposable
         string[] upstreamDnsServers,
         Queue logQueue)
     {
+        shutdownToken = shutdown.Token;
         renderEndpoint = Validate(renderAddress, secret);
         workerEndpoint = ValidateWorker(workerAddress, secret);
         key = secret;
@@ -139,7 +156,6 @@ public sealed class AetherTransparentRelay : IDisposable
             .Where(IsIPv4Address).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         this.logQueue = logQueue;
 
-        ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
         dnsServer = new UdpClient(new IPEndPoint(IPAddress.Loopback, 53));
         try
         {
@@ -154,15 +170,15 @@ public sealed class AetherTransparentRelay : IDisposable
         {
             try
             {
-                httpListener.Start(32);
+                httpListener.Start(128);
                 httpListenerStarted = true;
             }
             catch (SocketException error)
             {
                 Log("Local TCP port 80 is busy; HTTP-only destinations will stay unavailable: " + error.Message);
             }
-            tlsListener.Start(32);
-            altTlsListener.Start(32);
+            tlsListener.Start(128);
+            altTlsListener.Start(128);
         }
         catch
         {
@@ -240,7 +256,7 @@ public sealed class AetherTransparentRelay : IDisposable
 
     private void DnsLoop(UdpClient server)
     {
-        while (!shutdown.IsCancellationRequested)
+        while (!shutdownToken.IsCancellationRequested)
         {
             try
             {
@@ -250,7 +266,7 @@ public sealed class AetherTransparentRelay : IDisposable
                 ThreadPool.QueueUserWorkItem(_ => HandleDns(request, remote, server));
             }
             catch (ObjectDisposedException) { return; }
-            catch (SocketException) { if (shutdown.IsCancellationRequested) return; }
+            catch (SocketException) { if (shutdownToken.IsCancellationRequested) return; }
             catch (Exception error) { Log("DNS listener error: " + error.GetBaseException().Message); }
         }
     }
@@ -369,7 +385,7 @@ public sealed class AetherTransparentRelay : IDisposable
 
     private async Task AcceptClients(TcpListener source, int port)
     {
-        while (!shutdown.IsCancellationRequested)
+        while (!shutdownToken.IsCancellationRequested)
         {
             TcpClient client;
             try { client = await source.AcceptTcpClientAsync().ConfigureAwait(false); }
@@ -386,7 +402,7 @@ public sealed class AetherTransparentRelay : IDisposable
         try
         {
             using (client)
-            using (shutdown.Token.Register(client.Close))
+            using (shutdownToken.Register(client.Close))
             {
                 client.NoDelay = true;
                 NetworkStream local = client.GetStream();
@@ -394,12 +410,12 @@ public sealed class AetherTransparentRelay : IDisposable
                 string host;
                 if (port == 80)
                 {
-                    initial = await ReadHttpHeader(local, shutdown.Token).ConfigureAwait(false);
+                    initial = await ReadHttpHeader(local, shutdownToken).ConfigureAwait(false);
                     host = ExtractHttpHost(initial);
                 }
                 else
                 {
-                    initial = await ReadTlsClientHello(local, shutdown.Token).ConfigureAwait(false);
+                    initial = await ReadTlsClientHello(local, shutdownToken).ConfigureAwait(false);
                     host = ExtractSni(initial);
                 }
 
@@ -427,7 +443,7 @@ public sealed class AetherTransparentRelay : IDisposable
                 }
                 using (remote)
                 {
-                    await remote.SendAsync(new ArraySegment<byte>(initial), WebSocketMessageType.Binary, true, shutdown.Token).ConfigureAwait(false);
+                    await remote.SendAsync(new ArraySegment<byte>(initial), WebSocketMessageType.Binary, true, shutdownToken).ConfigureAwait(false);
                     Log("Connected " + host + ":" + port + " through the configured relay.");
                     await BridgeWebSocket(local, remote).ConfigureAwait(false);
                 }
@@ -439,7 +455,11 @@ public sealed class AetherTransparentRelay : IDisposable
         catch (OperationCanceledException) { }
         catch (InvalidOperationException) { }
         catch (Exception error) { Log("Relay session error: " + error.GetBaseException().Message); }
-        finally { slots.Release(); }
+        finally
+        {
+            try { slots.Release(); }
+            catch (ObjectDisposedException) { }
+        }
     }
 
     private async Task<ClientWebSocket> ConnectRelay(string host, int port, bool renderFirst, bool renderOnly, bool cloudflareOnly)
@@ -468,6 +488,18 @@ public sealed class AetherTransparentRelay : IDisposable
     private async Task<ClientWebSocket> ConnectWorker(string host, int port)
     {
         DateTime retryAt;
+        if (workerRetryAfter.Count > 256)
+        {
+            DateTime now = DateTime.UtcNow;
+            foreach (KeyValuePair<string, DateTime> entry in workerRetryAfter)
+            {
+                if (entry.Value <= now)
+                {
+                    DateTime ignored;
+                    workerRetryAfter.TryRemove(entry.Key, out ignored);
+                }
+            }
+        }
         if (workerRetryAfter.TryGetValue(host, out retryAt))
         {
             if (retryAt > DateTime.UtcNow) return null;
@@ -488,7 +520,7 @@ public sealed class AetherTransparentRelay : IDisposable
         try
         {
             var uri = new UriBuilder(endpoint) { Query = "host=" + Uri.EscapeDataString(host) + "&port=" + port };
-            using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(shutdown.Token))
+            using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(shutdownToken))
             {
                 timeout.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
                 await socket.ConnectAsync(uri.Uri, timeout.Token).ConfigureAwait(false);
@@ -599,11 +631,15 @@ public sealed class AetherTransparentRelay : IDisposable
 
     private async Task BridgeWebSocket(NetworkStream local, ClientWebSocket remote)
     {
-        using (var connection = CancellationTokenSource.CreateLinkedTokenSource(shutdown.Token))
+        using (var connection = CancellationTokenSource.CreateLinkedTokenSource(shutdownToken))
         {
             Task upload = Upload(local, remote, connection.Token);
             Task download = Download(remote, local, connection.Token);
             await Task.WhenAny(upload, download).ConfigureAwait(false);
+            if (upload.Status == TaskStatus.RanToCompletion && !download.IsCompleted)
+            {
+                try { await Task.WhenAny(download, Task.Delay(TimeSpan.FromSeconds(3), shutdownToken)).ConfigureAwait(false); } catch (ObjectDisposedException) { }
+            }
             connection.Cancel();
             remote.Abort();
             try { await Task.WhenAll(upload, download).ConfigureAwait(false); } catch { }
@@ -624,8 +660,9 @@ public sealed class AetherTransparentRelay : IDisposable
         while (true)
         {
             var part = await remote.ReceiveAsync(new ArraySegment<byte>(buffer), token).ConfigureAwait(false);
-            if (part.MessageType != WebSocketMessageType.Binary || part.Count == 0) return;
-            await local.WriteAsync(buffer, 0, part.Count, token).ConfigureAwait(false);
+            if (part.MessageType == WebSocketMessageType.Close) return;
+            if (part.MessageType == WebSocketMessageType.Binary && part.Count > 0)
+                await local.WriteAsync(buffer, 0, part.Count, token).ConfigureAwait(false);
         }
     }
 
@@ -636,12 +673,14 @@ public sealed class AetherTransparentRelay : IDisposable
 
     public void Dispose()
     {
-        shutdown.Cancel();
+        if (Interlocked.Exchange(ref disposed, 1) != 0) return;
+        try { shutdown.Cancel(); } catch { }
         try { dnsServer.Close(); } catch { }
         try { if (dnsServerV6 != null) dnsServerV6.Close(); } catch { }
         try { httpListener.Stop(); } catch { }
         try { tlsListener.Stop(); } catch { }
         try { altTlsListener.Stop(); } catch { }
+        try { shutdown.Dispose(); } catch { }
     }
 }
 

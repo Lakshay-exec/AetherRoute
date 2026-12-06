@@ -25,7 +25,7 @@ namespace AetherRouteLauncher
                         MessageBox.Show("Embedded script resource AetherRoute_V7.ps1 not found.", "AetherRoute V7", MessageBoxButtons.OK, MessageBoxIcon.Error);
                         return;
                     }
-                    using (StreamReader reader = new StreamReader(stream, Encoding.UTF8))
+                    using (StreamReader reader = new StreamReader(stream, Encoding.UTF8, true))
                     {
                         scriptText = reader.ReadToEnd();
                     }

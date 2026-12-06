@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     AetherRoute V7 - Windows split routing and link benchmarking.
 #>
@@ -950,15 +950,19 @@ function Start-LinkBenchmark {
 
 function Restore-Network {
     if ($script:activation) { return; }
-    if (-not (Restore-AetherDns)) {
-        $LockStatus.Text = "ACTIVE • Wi-Fi DNS restore failed; retry deactivation";
-        return;
+
+    $dnsRestored = $true;
+    try { $dnsRestored = [bool](Restore-AetherDns); }
+    catch {
+        $dnsRestored = $false;
+        Log "Could not restore the previous Wi-Fi DNS setting: $($_.Exception.GetBaseException().Message)";
     }
-    if ($script:transparentRelay) {
-        $script:transparentRelay.Dispose();
+
+    if ($dnsRestored -and $script:transparentRelay) {
+        try { $script:transparentRelay.Dispose(); } catch {}
         $script:transparentRelay = $null;
     }
-    if (-not $script:isActive -and -not $script:watchdog -and -not (Test-Path -LiteralPath $script:routesFile)) { return; }
+    if (-not $script:isActive -and -not $script:watchdog -and -not (Test-Path -LiteralPath $script:routesFile) -and -not $script:relayDnsSnapshot) { return; }
     Log "Restoring original network state...";
     Stop-UdpSniffer;
 
@@ -976,12 +980,12 @@ function Restore-Network {
 
     $ipsToRemove = @();
     foreach ($ip in $script:sync.RoutedIps) { $ipsToRemove += $ip; }
-    if (Test-Path $script:routesFile) {
-        $fileIps = Get-Content -Path $script:routesFile -ErrorAction SilentlyContinue;
+    if (Test-Path -LiteralPath $script:routesFile) {
+        $fileIps = Get-Content -LiteralPath $script:routesFile -ErrorAction SilentlyContinue;
         foreach ($ip in $fileIps) {
             if ($ip -and ($ipsToRemove -notcontains $ip)) { $ipsToRemove += $ip; }
         }
-        Remove-Item -Path $script:routesFile -Force -ErrorAction SilentlyContinue;
+        Remove-Item -LiteralPath $script:routesFile -Force -ErrorAction SilentlyContinue;
     }
 
     if ($script:wifiIndex) {
@@ -1003,7 +1007,6 @@ function Restore-Network {
 
     if ($script:wifiName) {
         netsh wlan set autoconfig enabled=yes interface="$($script:wifiName)" | Out-Null;
-        Enable-NetAdapterChecksumOffload -Name $script:wifiName -UdpIPv4 -ErrorAction SilentlyContinue | Out-Null;
         Enable-NetAdapterLso -Name $script:wifiName -IPv4 -ErrorAction SilentlyContinue | Out-Null;
     }
     if ($script:usbName) {
@@ -1012,23 +1015,33 @@ function Restore-Network {
 
     Unregister-ScheduledTask -TaskName "AetherRoute_Failsafe" -Confirm:$false -ErrorAction SilentlyContinue | Out-Null;
 
-    if ($script:watchdog) {
+    if ($dnsRestored -and $script:watchdog) {
         try { $script:watchdog.Kill(); [void]$script:watchdog.WaitForExit(500); } catch {}
-        $script:watchdog.Dispose();
+        try { $script:watchdog.Dispose(); } catch {}
         $script:watchdog = $null;
         Remove-Item -LiteralPath $script:watchdogPath -Force -ErrorAction SilentlyContinue;
         $script:watchdogPath = $null;
     }
 
-    $script:isActive = $false;
-    $BtnActivate.IsEnabled = $true;
-    $BtnActivate.Content = "ACTIVATE ROUTING";
-    $BtnActivate.BorderBrush = Set-Brush "#8838BDF8";
-    $LockStatus.Text = "IDLE • Ready";
-    $LockStatus.Foreground = Set-Brush "#FFFFFF";
-    $StatusDot.Fill = Set-Brush "#FF453A";
-
-    Log "Network restored cleanly.";
+    if ($dnsRestored) {
+        $script:isActive = $false;
+        $BtnActivate.IsEnabled = $true;
+        $BtnActivate.Content = "ACTIVATE ROUTING";
+        $BtnActivate.BorderBrush = Set-Brush "#8838BDF8";
+        $LockStatus.Text = "IDLE • Ready";
+        $LockStatus.Foreground = Set-Brush "#FFFFFF";
+        $StatusDot.Fill = Set-Brush "#FF453A";
+        Log "Network restored cleanly.";
+    } else {
+        # Keep the loopback DNS relay and watchdog alive until DNS is restored, so routing stays usable.
+        $script:isActive = $true;
+        $BtnActivate.IsEnabled = $true;
+        $BtnActivate.Content = "RETRY DNS RESTORE";
+        $LockStatus.Text = "ACTIVE • Wi-Fi DNS restore failed; retry";
+        $LockStatus.Foreground = Set-Brush "#FDE68A";
+        $StatusDot.Fill = Set-Brush "#FF453A";
+        Log "Warning: routes, QoS, WLAN tuning, and UDP sniffing were cleaned up, but local DNS and its watchdog remain active until DNS restoration succeeds.";
+    }
 }
 
 # --- Event Handlers (Smooth drag with clear blur-behind, zero black flash) ---
@@ -1435,7 +1448,7 @@ $BtnTetherless.Add_Click({
     }
     $RelayIssue.Text = "";
     $RelayEnabled.IsChecked = [bool]$script:relayOptions.Enabled;
-    $RelayAddress.Text = if ($script:relayOptions.Address) { [string]$script:relayOptions.Address } else { "https://aether-relay-4edk.onrender.com" };
+    $RelayAddress.Text = if ($script:relayOptions.Address) { [string]$script:relayOptions.Address } else { "" };
     $WorkerAddress.Text = [string]$script:relayOptions.WorkerAddress;
     $RelaySecret.Clear();
     if ($script:relayOptions.ProtectedSecret) {
@@ -1580,7 +1593,7 @@ $renderRepoUrl = "https://github.com/Lakshay-exec/AetherRoute";
 $renderGuideSteps = @(
     @{
         Title = "Connect the public repo"
-        Body = "Sign in to Render or create a free account. Choose New → Web Service → Public Git Repository. Paste $renderRepoUrl and click Connect. Select branch V7."
+        Body = "Sign in to Render or create a free account. Choose New → Web Service → Public Git Repository. Paste $renderRepoUrl and click Connect. Select branch main."
     },
     @{
         Title = "Set the build and start commands"
@@ -1591,8 +1604,7 @@ $renderGuideSteps = @(
     @{
         Title = "Set your relay secret"
         Body = "Under Environment Variables, enter TUNNEL_KEY in the Key column. In Value, enter your own random 32–128 character secret with letters, numbers, hyphens, or underscores. Enter that same secret in AetherRoute."
-        Image = "render-guide.png"
-        Crop = @(48, 694, 1440, 103)
+        Image = "render-env.png"
     },
     @{
         Title = "Set the health check"
@@ -1603,12 +1615,11 @@ $renderGuideSteps = @(
     @{
         Title = "Deploy and check the service"
         Body = 'Under Compute, select Free at $0/month (0.1 CPU, 512 MB RAM), then click Deploy web service. Free instances can sleep. Once deployed, add /health to your service URL and check that it returns ok.'
-        Image = "render-guide.png"
-        Crop = @(48, 819, 1440, 136)
+        Image = "render-compute.png"
     },
     @{
         Title = "Connect AetherRoute"
-        Body = "In Tetherless relay, enter the Render URL and TUNNEL_KEY. Add the Cloudflare Worker URL if deployed. Click Test key, enable the relay, then Save. No app or Windows proxy setting is needed. When activated, Wi-Fi DNS routes selected hostnames through local DNS/TLS listeners. Riot uses Render first, Steam uses Cloudflare only, and Chess.com uses Render only."
+        Body = "In Tetherless relay, enter the Render URL and TUNNEL_KEY. Add the Cloudflare Worker URL if deployed. Click Test key, enable the relay, then Save. No app or Windows proxy setting is needed. When activated, Wi-Fi DNS routes selected hostnames through local DNS/TLS listeners. Riot uses Render first, Steam uses Cloudflare only, and Chess.com stays direct on Wi-Fi because both relay providers reject its destinations."
     },
     @{
         Title = "Route apps through AetherRoute"
@@ -1624,7 +1635,7 @@ $renderGuideSteps = @(
     },
     @{
         Title = "Add the Worker URL and choose domains"
-        Body = "Copy the https://…workers.dev URL printed after deployment. Open Wi-Fi Only → Tetherless relay and paste it into Primary Cloudflare Worker URL. Riot and custom game hostnames use Render first, Steam hostnames in cloudflare-only-domains.txt use Cloudflare only, Chess.com uses Render only, and direct patch/CDN bypasses stay on Wi-Fi."
+        Body = "Copy the https://…workers.dev URL printed after deployment. Open Wi-Fi Only → Tetherless relay and paste it into Primary Cloudflare Worker URL. Riot and custom game hostnames use Render first, Steam hostnames in cloudflare-only-domains.txt use Cloudflare only, Chess.com stays direct on Wi-Fi, and direct patch/CDN bypasses stay on Wi-Fi."
     },
     @{
         Title = "Know the relay limits"
@@ -1645,7 +1656,8 @@ function Get-RenderGuideImage($entry) {
         $image.StreamSource = $stream;
         $image.EndInit();
         $crop = $entry.Crop;
-        return [Windows.Media.Imaging.CroppedBitmap]::new($image, [Windows.Int32Rect]::new($crop[0],$crop[1],$crop[2],$crop[3]));
+        if ($crop) { return [Windows.Media.Imaging.CroppedBitmap]::new($image, [Windows.Int32Rect]::new($crop[0],$crop[1],$crop[2],$crop[3])); }
+        return $image;
     } finally { $stream.Dispose(); }
 }
 
@@ -1916,7 +1928,6 @@ if (`$UsbIndex -gt 0) {
 }
 if (`$WifiName) {
     netsh wlan set autoconfig enabled=yes interface="`$WifiName" | Out-Null
-    Enable-NetAdapterChecksumOffload -Name "`$WifiName" -UdpIPv4 -ErrorAction SilentlyContinue | Out-Null
     Enable-NetAdapterLso -Name "`$WifiName" -IPv4 -ErrorAction SilentlyContinue | Out-Null
 }
 if (`$UsbName) {

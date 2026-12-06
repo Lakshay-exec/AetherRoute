@@ -7,14 +7,6 @@ rgpub.io
 leagueoflegends.com
 lolstatic.com
 
-# Steam web/services (steamserver.net and bulk content remain direct)
-steampowered.com
-steamcommunity.com
-steamgames.com
-steamserver.net
-steamstatic.com
-steamusercontent.com
-
 # Discord & Epic
 discord.com
 discord.gg
