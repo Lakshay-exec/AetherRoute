@@ -13,3 +13,4 @@ bin/
 *.suo
 worker/*probe*.mjs
 *.not-for-use
+*.exe

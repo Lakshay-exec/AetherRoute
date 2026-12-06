@@ -35,12 +35,12 @@ For relay setup, choose **Wi-Fi Only → Tetherless relay**, enable it, enter th
 
 ## Build and run
 
-Run `AetherRoute_V7.exe` as administrator. The app uses the data files beside the executable; keep `domains.txt`, `direct-domains.txt`, `render-only-domains.txt`, and `cloudflare-only-domains.txt` with it.
+Download `AetherRoute_V7.exe` from the [latest GitHub Release](https://github.com/Lakshay-exec/AetherRoute/releases/latest) and run it as administrator. The app uses the data files beside the executable; keep `domains.txt`, `direct-domains.txt`, `render-only-domains.txt`, and `cloudflare-only-domains.txt` with it.
 
 To rebuild from Windows PowerShell in this folder:
 
 ```powershell
- powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Build-V7.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Build-V7.ps1
 ```
 
 The build uses the Windows .NET Framework C# compiler and the installed Windows PowerShell automation assembly. It writes `AetherRoute_V7.exe` in this folder.
@@ -49,7 +49,7 @@ The build uses the Windows .NET Framework C# compiler and the installed Windows 
 
 ### Render
 
-Use the public GitHub repository and branch `V7`. Create a Node web service with root directory `relay`, build command `npm install`, start command `npm start`, and health check path `/health`. Set a random 32–128 character URL-safe `TUNNEL_KEY` in Render's environment settings. Do not put the key in a URL or commit it.
+Use the public GitHub repository and branch `main`. Create a Node web service with root directory `relay`, build command `npm install`, start command `npm start`, and health check path `/health`. Set a random 32–128 character URL-safe `TUNNEL_KEY` in Render's environment settings. Do not put the key in a URL or commit it.
 
 ### Cloudflare Worker
 
@@ -68,6 +68,6 @@ In AetherRoute, open **Wi-Fi Only → Tetherless relay**, add the relay URLs and
 
 ## Routing lists
 
-`domains.txt` contains game and service hostnames. Riot hostnames use Render first; Steam hostnames listed in `cloudflare-only-domains.txt` use Cloudflare only. `direct-domains.txt` bypasses both relays and takes priority; Chess.com is in this list because neither relay accepts its destinations. The custom-game dialog adds hostnames to the Render-first list. Keep large downloads and patch/CDN hostnames direct to conserve Render bandwidth.
+`domains.txt` contains game and service hostnames. Riot hostnames use Render first; Steam hostnames appear only in `cloudflare-only-domains.txt`, so they use Cloudflare only. `render-only-domains.txt` is reserved for hosts that must use Render and skip Cloudflare. `direct-domains.txt` bypasses both relays and takes priority; it includes bulk video, image, update, and patch/CDN hosts, plus Chess.com because neither relay accepts its destinations. The custom-game dialog adds hostnames to the Render-first list. Keep large downloads and patch/CDN hostnames direct to conserve Render bandwidth.
 
 Never commit `aether.conf`, relay keys, environment files, local user profiles, or Wrangler credentials.

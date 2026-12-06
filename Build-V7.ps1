@@ -21,9 +21,10 @@ $required = @(
     (Join-Path $root 'cloudflare-only-domains.txt'),
     (Join-Path $root 'logo.ico'),
     (Join-Path $root 'app.manifest'),
-    (Join-Path $root 'assets\render\render-guide.png'),
     (Join-Path $root 'assets\render\render-service.png'),
-    (Join-Path $root 'assets\render\render-health.png')
+    (Join-Path $root 'assets\render\render-env.png'),
+    (Join-Path $root 'assets\render\render-health.png'),
+    (Join-Path $root 'assets\render\render-compute.png')
 )
 foreach ($path in $required) {
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
@@ -38,9 +39,11 @@ $arguments = @(
     '/optimize+',
     "/win32icon:$root\logo.ico",
     "/win32manifest:$root\app.manifest",
-    "/resource:$root\AetherRoute_V7.ps1,AetherRoute_V7.ps1",    "/resource:$root\assets\render\render-guide.png,render-guide.png",
+    "/resource:$root\AetherRoute_V7.ps1,AetherRoute_V7.ps1",
     "/resource:$root\assets\render\render-service.png,render-service.png",
+    "/resource:$root\assets\render\render-env.png,render-env.png",
     "/resource:$root\assets\render\render-health.png,render-health.png",
+    "/resource:$root\assets\render\render-compute.png,render-compute.png",
     "/reference:$automation",
     '/reference:System.Windows.Forms.dll',
     "/out:$outputPath",

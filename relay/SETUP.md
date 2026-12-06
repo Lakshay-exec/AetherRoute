@@ -17,9 +17,9 @@ Set the result as `TUNNEL_KEY` in your hosting dashboard and enter the same valu
 ## Render
 
 1. In Render, choose **New → Web Service → Public Git Repository**. Paste `https://github.com/Lakshay-exec/AetherRoute` and click **Connect**.
-2. Select branch `V7` and set **Root Directory** to `relay`. Set the runtime to Node, the build command to `npm install`, the start command to `npm start`, and the health-check path to `/health`.
+2. Select branch `main` and set **Root Directory** to `relay`. Set the runtime to Node, the build command to `npm install`, the start command to `npm start`, and the health-check path to `/health`.
 3. Add an environment variable named exactly `TUNNEL_KEY` and set its value to a new random secret. To use Render’s free compute plan, choose **Free** with 0.1 CPU and 512 MB RAM before deploying. Free instances can sleep. Open the service’s HTTPS URL with `/health` appended and check that it returns `ok`.
-4. Copy the base `https://…onrender.com` URL into AetherRoute. Use **Manual Deploy** when you want to pull an update to the relay.
+4. Copy the base HTTPS URL shown in your Render service dashboard into AetherRoute. Use **Manual Deploy** when you want to pull an update to the relay.
 
 [Render deployment](https://render.com/docs/deploy-node-express-app) · [Environment variables](https://render.com/docs/configure-environment-variables)
 
