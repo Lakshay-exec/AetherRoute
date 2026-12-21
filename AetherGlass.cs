@@ -134,6 +134,8 @@ public sealed class AetherGlass : IDisposable
         syncing = true;
         try
         {
+            Width = rect.Right - rect.Left;
+            Height = rect.Bottom - rect.Top;
             if (!IsWindowVisible(foreground) || IsIconic(foreground))
             {
                 if (IsWindowVisible(backdrop))
@@ -141,9 +143,7 @@ public sealed class AetherGlass : IDisposable
                 return;
             }
 
-            Width = rect.Right - rect.Left;
-            Height = rect.Bottom - rect.Top;
-            if (tracking && IsWindowVisible(foreground))
+            if (tracking)
                 SetWindowPos(backdrop, foreground, rect.Left, rect.Top, Width, Height, ShowWithoutActivation);
         }
         finally

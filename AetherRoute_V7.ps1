@@ -19,7 +19,7 @@ if (-not ("AetherTransparentRelay" -as [type])) {
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="AetherRoute" Height="472" Width="700" Foreground="#FFFFFF"
-        WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True"
+        WindowStyle="None" ResizeMode="CanMinimize" AllowsTransparency="True"
         Background="Transparent" WindowStartupLocation="CenterScreen">
 
     <Window.Resources>
@@ -572,6 +572,7 @@ function Add-GlassBackdrop($glassWindow) {
             }
         }
     });
+    $glassWindow.Add_Loaded({ param($sender, $eventArgs) Update-GlassGeometry $sender; });
     $glassWindow.Add_SizeChanged({ param($sender, $eventArgs) Update-GlassGeometry $sender; });
     $glassWindow.Add_DpiChanged({ param($sender, $eventArgs) Update-GlassGeometry $sender; });
     $glassWindow.Add_Closed({ param($sender, $eventArgs) Close-GlassBackdrop $sender; });
@@ -1117,12 +1118,10 @@ $TitleBar.Add_MouseLeftButtonDown({ $window.DragMove(); });
 
 $restoreAction = {
     $window.ShowInTaskbar = $true;
-    $window.Show();
     $window.WindowState = 'Normal';
     [void]$window.Activate();
     $notifyIcon.Visible = $false;
-    $state = $window.Tag;
-    if ($state -and $state.Glass) { $state.Glass.Sync(); }
+    Update-GlassGeometry $window;
 };
 $menuShow.Add_Click($restoreAction);
 $notifyIcon.Add_DoubleClick($restoreAction);
@@ -1145,16 +1144,19 @@ $menuExit.Add_Click($exitClean);
 $BtnDotClose.Add_Click($exitClean);
 $BtnClose.Add_Click($exitClean);
 
-$minimizeToTray = {
+$BtnDotMin.Add_Click({
+    $window.ShowInTaskbar = $true;
     $notifyIcon.Visible = $true;
-    $window.Hide();
-    $state = $window.Tag;
-    if ($state -and $state.Glass) { $state.Glass.Sync(); }
-};
-$BtnDotMin.Add_Click($minimizeToTray);
+    $window.WindowState = 'Minimized';
+});
 $window.Add_StateChanged({
     if ($window.WindowState -eq 'Minimized') {
-        & $minimizeToTray;
+        $notifyIcon.Visible = $true;
+        $state = $window.Tag;
+        if ($state -and $state.Glass) { $state.Glass.Sync(); }
+    } elseif ($window.WindowState -eq 'Normal') {
+        $notifyIcon.Visible = $false;
+        Update-GlassGeometry $window;
     }
 });
 $BtnDotBench.Add_Click({ Start-LinkBenchmark; });
@@ -1408,7 +1410,7 @@ function Show-CustomDomainsDialog {
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Add game domains" Width="570" Height="550" WindowStartupLocation="CenterOwner"
-        WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="Transparent"
+        WindowStyle="None" ResizeMode="CanMinimize" AllowsTransparency="True" Background="Transparent"
         Foreground="#F8FAFC" FontFamily="Segoe UI" ShowInTaskbar="False">
     <Border x:Name="CustomRoot" CornerRadius="28" Background="#24FFFFFF" BorderBrush="#FFABC7D8"
             BorderThickness="1.2" Padding="16">
@@ -1754,7 +1756,7 @@ function New-RenderGuideWindow {
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Relay setup" Width="700" Height="472" WindowStartupLocation="CenterOwner"
-        WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="Transparent" ShowInTaskbar="False">
+        WindowStyle="None" ResizeMode="CanMinimize" AllowsTransparency="True" Background="Transparent" ShowInTaskbar="False">
     <Border x:Name="RootShell" CornerRadius="30" Background="Transparent" BorderBrush="#55FFFFFF" BorderThickness="1.2" Padding="24,20,24,22">
         <Grid>
             <Grid.RowDefinitions>
