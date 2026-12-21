@@ -10,6 +10,7 @@ public sealed class AetherGlass : IDisposable
     private const int ShowWithoutActivation = 0x0040 | 0x0010;
     private const uint WindowPositionChanged = 0x0047;
     private const uint Activate = 0x0006;
+    private const uint ShowWindowMsg = 0x0018;
     private const uint NonclientDestroy = 0x0082;
 
     [StructLayout(LayoutKind.Sequential)]
@@ -137,8 +138,7 @@ public sealed class AetherGlass : IDisposable
             {
                 if (IsWindowVisible(backdrop))
                     ShowWindow(backdrop, 0);
-                if (IsIconic(foreground))
-                    return;
+                return;
             }
 
             Width = rect.Right - rect.Left;
@@ -158,7 +158,7 @@ public sealed class AetherGlass : IDisposable
             Dispose();
 
         IntPtr result = DefSubclassProc(window, message, wParam, lParam);
-        if (message == WindowPositionChanged || message == Activate)
+        if (message == WindowPositionChanged || message == Activate || message == ShowWindowMsg)
             Sync();
         return result;
     }

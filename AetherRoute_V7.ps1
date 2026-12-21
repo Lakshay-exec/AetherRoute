@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     AetherRoute V7 - Windows split routing and link benchmarking.
 #>
@@ -18,7 +18,7 @@ if (-not ("AetherTransparentRelay" -as [type])) {
 [xml]$xaml = @"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="AetherRoute" Height="472" Width="700"
+        Title="AetherRoute" Height="472" Width="700" Foreground="#FFFFFF"
         WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True"
         Background="Transparent" WindowStartupLocation="CenterScreen">
 
@@ -27,7 +27,7 @@ if (-not ("AetherTransparentRelay" -as [type])) {
             <DrawingImage.Drawing>
                 <DrawingGroup>
                     <GeometryDrawing Geometry="M 54,164 C 37,128 44,82 77,57 C 110,32 154,35 185,55 C 210,71 222,101 218,128">
-                        <GeometryDrawing.Pen><Pen Brush="#F2F7FC" Thickness="16" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+                        <GeometryDrawing.Pen><Pen Brush="#294B61" Thickness="16" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
                     </GeometryDrawing>
                     <GeometryDrawing Geometry="M 218,128 C 221,160 204,191 174,207 C 145,223 111,219 86,203 C 69,192 58,177 54,164">
                         <GeometryDrawing.Pen><Pen Brush="#64DEEE" Thickness="16" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
@@ -36,14 +36,24 @@ if (-not ("AetherTransparentRelay" -as [type])) {
                         <GeometryDrawing.Pen><Pen Brush="#38BDF8" Thickness="13" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
                     </GeometryDrawing>
                     <GeometryDrawing Brush="#64DEEE"><GeometryDrawing.Geometry><EllipseGeometry Center="54,164" RadiusX="9" RadiusY="9"/></GeometryDrawing.Geometry></GeometryDrawing>
-                    <GeometryDrawing Brush="#F2F7FC"><GeometryDrawing.Geometry><EllipseGeometry Center="218,128" RadiusX="8" RadiusY="8"/></GeometryDrawing.Geometry></GeometryDrawing>
-                    <GeometryDrawing Brush="#F2F7FC" Geometry="M 128,111 L 145,128 L 128,145 L 111,128 Z"/>
+                    <GeometryDrawing Brush="#294B61"><GeometryDrawing.Geometry><EllipseGeometry Center="218,128" RadiusX="8" RadiusY="8"/></GeometryDrawing.Geometry></GeometryDrawing>
+                    <GeometryDrawing Brush="#294B61" Geometry="M 128,111 L 145,128 L 128,145 L 111,128 Z"/>
                 </DrawingGroup>
             </DrawingImage.Drawing>
         </DrawingImage>
         <CubicEase x:Key="SmoothEase" EasingMode="EaseOut"/>
 
-        <DropShadowEffect x:Key="TextLegibilityShadow" ShadowDepth="1" BlurRadius="4" Opacity="0.65" Color="#000000"/>
+        <DropShadowEffect x:Key="TextLegibilityShadow" ShadowDepth="1" BlurRadius="3" Opacity="0.16" Color="#7A9AAC"/>
+        <DropShadowEffect x:Key="GlassShellShadow" ShadowDepth="0" BlurRadius="28" Opacity="0.20" Color="#D4F5FF"/>
+        <LinearGradientBrush x:Key="GlassShellBrush" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#1AFFFFFF" Offset="0"/>
+            <GradientStop Color="#14FFFFFF" Offset="0.52"/>
+            <GradientStop Color="#10FFFFFF" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="GlassPanelBrush" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#18FFFFFF" Offset="0"/>
+            <GradientStop Color="#12FFFFFF" Offset="1"/>
+        </LinearGradientBrush>
 
         <Style TargetType="{x:Type ScrollBar}">
             <Setter Property="Width" Value="7"/>
@@ -86,25 +96,51 @@ if (-not ("AetherTransparentRelay" -as [type])) {
             </Setter>
         </Style>
 
+        <Style TargetType="TextBox" x:Key="GlassTextBox">
+            <Setter Property="Background" Value="#FFF0F5F8"/>
+            <Setter Property="Foreground" Value="#243746"/>
+            <Setter Property="BorderBrush" Value="#FFB8C9D6"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="11,8"/>
+            <Setter Property="CaretBrush" Value="#176B85"/>
+            <Setter Property="SelectionBrush" Value="#8038BDF8"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                                <Border x:Name="GlassTextSurface" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="14">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="1"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="GlassTextSurface" Property="BorderBrush" Value="#FF3D91B2"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style TargetType="Button" x:Key="GlassRectBtn">
-            <Setter Property="Background" Value="#24FFFFFF"/>
-            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="Background" Value="#FFE8F1F6"/>
+            <Setter Property="Foreground" Value="#243746"/>
             <Setter Property="FontFamily" Value="Segoe UI"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="FontSize" Value="11"/>
-            <Setter Property="BorderBrush" Value="#48FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#FFB8CAD8"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="13" Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#3CFFFFFF"/>
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="#70FFFFFF"/>
+                                <Setter TargetName="Bd" Property="Background" Value="#FFDCEAF2"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#FF84B8CF"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="Bd" Property="Opacity" Value="0.78"/>
@@ -117,7 +153,7 @@ if (-not ("AetherTransparentRelay" -as [type])) {
 
         <Style TargetType="Button" x:Key="SegmentBtn">
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#E2E8F0"/>
+            <Setter Property="Foreground" Value="#475569"/>
             <Setter Property="FontFamily" Value="Segoe UI"/>
             <Setter Property="FontWeight" Value="Medium"/>
             <Setter Property="FontSize" Value="12"/>
@@ -127,12 +163,12 @@ if (-not ("AetherTransparentRelay" -as [type])) {
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="6,7">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="13" Padding="6,7">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#1CFFFFFF"/>
+                                <Setter TargetName="Bd" Property="Background" Value="#FFE4EDF3"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -141,7 +177,7 @@ if (-not ("AetherTransparentRelay" -as [type])) {
         </Style>
 
         <Style TargetType="Button" x:Key="PrimaryGlassBtn">
-            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="Foreground" Value="#17384D"/>
             <Setter Property="FontFamily" Value="Segoe UI"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="FontSize" Value="14"/>
@@ -149,7 +185,7 @@ if (-not ("AetherTransparentRelay" -as [type])) {
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" CornerRadius="12" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Background="{TemplateBinding Background}">
+                        <Border x:Name="Bd" CornerRadius="18" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Background="{TemplateBinding Background}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -166,25 +202,25 @@ if (-not ("AetherTransparentRelay" -as [type])) {
         </Style>
 
         <Style TargetType="Button" x:Key="FooterGlassBtn">
-            <Setter Property="Background" Value="#16FFFFFF"/>
-            <Setter Property="Foreground" Value="#F1F5F9"/>
+            <Setter Property="Background" Value="#FFEAF1F6"/>
+            <Setter Property="Foreground" Value="#334155"/>
             <Setter Property="FontFamily" Value="Segoe UI"/>
             <Setter Property="FontWeight" Value="Medium"/>
             <Setter Property="FontSize" Value="12"/>
-            <Setter Property="BorderBrush" Value="#38FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#FFB8CAD8"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="12">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="18">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#30FF453A"/>
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="#70FF453A"/>
-                                <Setter Property="Foreground" Value="#FECACA"/>
+                                <Setter TargetName="Bd" Property="Background" Value="#FFFFE7E7"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#FFFFA8A8"/>
+                                <Setter Property="Foreground" Value="#9F1D32"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -235,7 +271,7 @@ if (-not ("AetherTransparentRelay" -as [type])) {
 
     </Window.Resources>
 
-    <Border x:Name="RootShell" CornerRadius="22" Background="#0DFFFFFF" BorderBrush="#4EFFFFFF" BorderThickness="1.2" Padding="22,18,22,20">
+    <Border x:Name="RootShell" CornerRadius="30" Background="{StaticResource GlassShellBrush}" BorderBrush="#55FFFFFF" BorderThickness="1.2" Padding="24,20,24,22" Effect="{StaticResource GlassShellShadow}">
 
         <Grid>
             <Grid.RowDefinitions>
@@ -254,7 +290,7 @@ if (-not ("AetherTransparentRelay" -as [type])) {
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                     <Image Source="{StaticResource AetherMark}" Width="23" Height="23" Margin="0,0,7,0"/>
                     <TextBlock Text="AetherRoute" Foreground="#FFFFFF" FontFamily="Segoe UI" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center" Effect="{StaticResource TextLegibilityShadow}"/>
-                    <Border Background="#2C38BDF8" BorderBrush="#6638BDF8" BorderThickness="1" CornerRadius="6" Padding="7,2" Margin="8,0,0,0" VerticalAlignment="Center">
+                    <Border Background="#2C38BDF8" BorderBrush="#6638BDF8" BorderThickness="1" CornerRadius="8" Padding="7,2" Margin="8,0,0,0" VerticalAlignment="Center">
                         <TextBlock Text="V7" Foreground="#E0F2FE" FontFamily="Consolas" FontWeight="Bold" FontSize="10" Effect="{StaticResource TextLegibilityShadow}"/>
                     </Border>
                 </StackPanel>
@@ -274,7 +310,7 @@ if (-not ("AetherTransparentRelay" -as [type])) {
                 <!-- Left Column: Mode, Link Benchmark, Recommendation, Controls -->
                 <StackPanel Grid.Column="0">
                     <!-- Segmented Mode Selector (Rounded Rect) -->
-                    <Border Background="#16FFFFFF" BorderBrush="#3CFFFFFF" BorderThickness="1" CornerRadius="11" Padding="4" Margin="0,0,0,14">
+                    <Border Background="#16FFFFFF" BorderBrush="#62FFFFFF" BorderThickness="1" CornerRadius="16" Padding="4" Margin="0,0,0,14">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -293,7 +329,7 @@ if (-not ("AetherTransparentRelay" -as [type])) {
 
                     <!-- Link Benchmark Header -->
                     <Grid Margin="0,0,0,8">
-                        <TextBlock Text="LINK BENCHMARK" Foreground="#F1F5F9" FontFamily="Segoe UI" FontWeight="SemiBold" FontSize="11" VerticalAlignment="Center" Effect="{StaticResource TextLegibilityShadow}"/>
+                        <TextBlock Text="LINK BENCHMARK" Foreground="#F8FAFC" FontFamily="Segoe UI" FontWeight="SemiBold" FontSize="11" VerticalAlignment="Center" Effect="{StaticResource TextLegibilityShadow}"/>
                         <Button x:Name="BtnTestLinks" Content="Test Links" Style="{StaticResource GlassRectBtn}" Foreground="#E0F2FE" Background="#2C38BDF8" BorderBrush="#6638BDF8" Padding="11,4" HorizontalAlignment="Right"/>
                     </Grid>
 
@@ -306,7 +342,7 @@ if (-not ("AetherTransparentRelay" -as [type])) {
                         </Grid.ColumnDefinitions>
 
                         <!-- Wi-Fi Card -->
-                        <Border Grid.Column="0" Background="#18FFFFFF" BorderBrush="#3EFFFFFF" BorderThickness="1" CornerRadius="14" Padding="12,11">
+                        <Border Grid.Column="0" Background="{StaticResource GlassPanelBrush}" BorderBrush="#62FFFFFF" BorderThickness="1" CornerRadius="19" Padding="12,11">
                             <StackPanel>
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                                     <Ellipse x:Name="WifiDot" Width="8" Height="8" Fill="#CBD5E1" VerticalAlignment="Center" Margin="0,0,6,0"/>
@@ -321,7 +357,7 @@ if (-not ("AetherTransparentRelay" -as [type])) {
                         </Border>
 
                         <!-- Ethernet / USB Card -->
-                        <Border Grid.Column="2" Background="#18FFFFFF" BorderBrush="#3EFFFFFF" BorderThickness="1" CornerRadius="14" Padding="12,11">
+                        <Border Grid.Column="2" Background="{StaticResource GlassPanelBrush}" BorderBrush="#62FFFFFF" BorderThickness="1" CornerRadius="19" Padding="12,11">
                             <StackPanel>
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                                     <Ellipse x:Name="EthDot" Width="8" Height="8" Fill="#CBD5E1" VerticalAlignment="Center" Margin="0,0,6,0"/>
@@ -337,19 +373,19 @@ if (-not ("AetherTransparentRelay" -as [type])) {
                     </Grid>
 
                     <!-- Smart Recommendation Banner (Rounded Rect) -->
-                    <Border x:Name="RecBanner" Background="#2830D158" BorderBrush="#6630D158" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,0,0,14">
+                    <Border x:Name="RecBanner" Background="#2830D158" BorderBrush="#6630D158" BorderThickness="1" CornerRadius="15" Padding="12,8" Margin="0,0,0,14">
                         <Grid>
                             <TextBlock x:Name="RecText" Text="Run Test Links to compare Wi-Fi vs Ethernet/USB" Foreground="#ECFDF5" FontFamily="Segoe UI" FontWeight="SemiBold" FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,60,0" Effect="{StaticResource TextLegibilityShadow}"/>
-                            <Button x:Name="BtnApplyBest" Content="Apply" Style="{StaticResource GlassRectBtn}" Background="#4530D158" BorderBrush="#8030D158" Foreground="#FFFFFF" Padding="10,3" HorizontalAlignment="Right" Visibility="Collapsed"/>
+                            <Button x:Name="BtnApplyBest" Content="Apply" Style="{StaticResource GlassRectBtn}" Background="#4530D158" BorderBrush="#6630D158" Foreground="#ECFDF5" Padding="10,3" HorizontalAlignment="Right" Visibility="Collapsed"/>
                         </Grid>
                     </Border>
 
                     <!-- Primary Action & Footer (Rounded Rect) -->
-                    <Button x:Name="BtnActivate" Content="ACTIVATE ROUTING" Style="{StaticResource PrimaryGlassBtn}" Height="46" Margin="0,0,0,10" BorderBrush="#8838BDF8">
+                    <Button x:Name="BtnActivate" Content="ACTIVATE ROUTING" Style="{StaticResource PrimaryGlassBtn}" Height="46" Margin="0,0,0,10" BorderBrush="#6638BDF8">
                         <Button.Background>
                             <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                <GradientStop Color="#7A0EA5E9" Offset="0"/>
-                                <GradientStop Color="#7214B8A6" Offset="1"/>
+                                <GradientStop Color="#FF0EA5E9" Offset="0"/>
+                                <GradientStop Color="#FF14B8A6" Offset="1"/>
                             </LinearGradientBrush>
                         </Button.Background>
                     </Button>
@@ -358,7 +394,7 @@ if (-not ("AetherTransparentRelay" -as [type])) {
                 </StackPanel>
 
                 <!-- Right Column: Transparent Glass Engine Status & Live Console (Zero Black Fill) -->
-                <Border Grid.Column="2" Background="#14FFFFFF" BorderBrush="#3EFFFFFF" BorderThickness="1" CornerRadius="16" Padding="15,13">
+                <Border Grid.Column="2" Background="{StaticResource GlassPanelBrush}" BorderBrush="#62FFFFFF" BorderThickness="1" CornerRadius="23" Padding="15,13">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
@@ -371,7 +407,7 @@ if (-not ("AetherTransparentRelay" -as [type])) {
                             <TextBlock x:Name="LockStatus" Text="IDLE • Ready" Foreground="#FFFFFF" FontFamily="Consolas" FontWeight="Bold" FontSize="12" Effect="{StaticResource TextLegibilityShadow}"/>
                         </StackPanel>
 
-                        <Border Grid.Row="1" Background="#1AFFFFFF" BorderBrush="#33FFFFFF" BorderThickness="1" CornerRadius="8" Padding="9,6" Margin="0,0,0,10">
+                        <Border Grid.Row="1" Background="#26FFFFFF" BorderBrush="#55FFFFFF" BorderThickness="1" CornerRadius="13" Padding="9,6" Margin="0,0,0,10">
                             <TextBlock x:Name="RouteSummaryText" Text="Split: Game /32 → Wi-Fi (6) | Default → USB (25)" Foreground="#F8FAFC" FontFamily="Consolas" FontSize="10" TextTrimming="CharacterEllipsis" Effect="{StaticResource TextLegibilityShadow}"/>
                         </Border>
 
@@ -382,7 +418,7 @@ if (-not ("AetherTransparentRelay" -as [type])) {
                 </Border>
             </Grid>
             <Border x:Name="RelayPanel" Grid.Row="1" Visibility="Collapsed" Focusable="True"
-                    Background="#14FFFFFF" BorderBrush="#3EFFFFFF" BorderThickness="1" CornerRadius="16"
+                    Background="{StaticResource GlassPanelBrush}" BorderBrush="#62FFFFFF" BorderThickness="1" CornerRadius="23"
                     Padding="16,12" Width="480" HorizontalAlignment="Center" VerticalAlignment="Stretch">
                 <Grid TextBlock.Foreground="#F8FAFC" TextBlock.FontFamily="Segoe UI">
                     <Grid.RowDefinitions>
@@ -396,16 +432,16 @@ if (-not ("AetherTransparentRelay" -as [type])) {
                         <CheckBox.Template>
                             <ControlTemplate TargetType="CheckBox">
                                 <StackPanel Orientation="Horizontal" Background="Transparent">
-                                    <Border x:Name="MarkBox" Height="16" Width="16" CornerRadius="4" Margin="0,0,8,0"
-                                            BorderBrush="#66FFFFFF" BorderThickness="1" Background="#26FFFFFF">
-                                        <Path x:Name="Check" Data="M 2,5 L 5,8 L 10,2" Stroke="#FFFFFF"
+                                    <Border x:Name="MarkBox" Height="16" Width="16" CornerRadius="8" Margin="0,0,8,0"
+                                            BorderBrush="#FF9FB8C8" BorderThickness="1" Background="#20FFFFFF">
+                                        <Path x:Name="Check" Data="M 2,5 L 5,8 L 10,2" Stroke="#176B85"
                                               StrokeThickness="1.6" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Hidden"/>
                                     </Border>
                                     <ContentPresenter VerticalAlignment="Center"/>
                                 </StackPanel>
                                 <ControlTemplate.Triggers>
                                     <Trigger Property="IsChecked" Value="True">
-                                        <Setter TargetName="MarkBox" Property="Background" Value="#8838BDF8"/>
+                                        <Setter TargetName="MarkBox" Property="Background" Value="#FF86C9E2"/>
                                         <Setter TargetName="Check" Property="Visibility" Value="Visible"/>
                                     </Trigger>
                                     <Trigger Property="IsKeyboardFocused" Value="True">
@@ -419,27 +455,27 @@ if (-not ("AetherTransparentRelay" -as [type])) {
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel TextBlock.Foreground="#F8FAFC" TextBlock.FontFamily="Segoe UI">
                             <TextBlock Text="Fallback relay HTTPS address" Margin="0,0,0,4"/>
-                            <Border Background="#1AFFFFFF" BorderBrush="#55FFFFFF" BorderThickness="1" CornerRadius="8">
-                                <TextBox x:Name="RelayAddress" Background="Transparent" BorderThickness="0" Foreground="White"
+                            <Border Background="#1AFFFFFF" BorderBrush="#55FFFFFF" BorderThickness="1" CornerRadius="14">
+                                <TextBox x:Name="RelayAddress" Background="Transparent" BorderThickness="0" Foreground="#FFFFFF"
                                          Padding="9,6" CaretBrush="White" ToolTip="Your Render relay HTTPS URL"/>
                             </Border>
                             <TextBlock Text="Primary Cloudflare Worker URL (optional)" Margin="0,7,0,4"/>
-                            <Border Background="#1AFFFFFF" BorderBrush="#55FFFFFF" BorderThickness="1" CornerRadius="8">
-                                <TextBox x:Name="WorkerAddress" Background="Transparent" BorderThickness="0" Foreground="White"
+                            <Border Background="#1AFFFFFF" BorderBrush="#55FFFFFF" BorderThickness="1" CornerRadius="14">
+                                <TextBox x:Name="WorkerAddress" Background="Transparent" BorderThickness="0" Foreground="#FFFFFF"
                                          Padding="9,6" CaretBrush="White" ToolTip="Deployed Worker HTTPS URL; Render is used automatically if it fails"/>
                             </Border>
                             <TextBlock Text="TUNNEL_KEY" Margin="0,7,0,4"/>
-                            <Border Background="#1AFFFFFF" BorderBrush="#55FFFFFF" BorderThickness="1" CornerRadius="8">
-                                <PasswordBox x:Name="RelaySecret" Background="Transparent" BorderThickness="0" Foreground="White"
+                            <Border Background="#1AFFFFFF" BorderBrush="#55FFFFFF" BorderThickness="1" CornerRadius="14">
+                                <PasswordBox x:Name="RelaySecret" Background="Transparent" BorderThickness="0" Foreground="#FFFFFF"
                                              CaretBrush="White" Padding="9,6"/>
                             </Border>
                             <TextBlock Text="No Windows HTTP proxy is set. The relay temporarily redirects Wi-Fi DNS for listed hostnames and carries matching TCP connections over Render or Cloudflare. Your previous DNS settings are restored when routing stops."
                                        TextWrapping="Wrap" Foreground="#E2E8F0" Margin="0,8,0,6"/>
-                            <Border Background="#33F59E0B" BorderBrush="#88FBBF24" BorderThickness="1" CornerRadius="8" Padding="9,7" Margin="0,0,0,7">
+                            <Border Background="#FFFFF3D3" BorderBrush="#FFF0CA69" BorderThickness="1" CornerRadius="13" Padding="9,7" Margin="0,0,0,7">
                                 <StackPanel>
                                     <TextBlock Text="Voice chat limitation" Foreground="#FDE68A" FontWeight="SemiBold" Margin="0,0,0,3"/>
                                     <TextBlock Text="Tetherless relay carries TCP only. Valorant voice uses UDP, so Wi-Fi Only relay does not tunnel voice or fix UDP blocked by Wi-Fi. Voice stays on the normal Wi-Fi path. Split Route handles detected game UDP separately, but voice is not guaranteed."
-                                               TextWrapping="Wrap" Foreground="#FEF3C7"/>
+                                               TextWrapping="Wrap" Foreground="#7A4C11"/>
                                 </StackPanel>
                             </Border>
                             <TextBlock Text="Custom game hostnames and direct CDN bypasses can be set below. Apps use normal DNS/TLS; no app proxy setting is required. Browser Secure DNS can bypass local DNS routing."
@@ -477,7 +513,11 @@ function Update-GlassGeometry($glassWindow) {
     if (-not $state.Geometry) { return; }
     $state.Glass.Sync();
     $dpi = [System.Windows.Media.VisualTreeHelper]::GetDpi($glassWindow);
-    $radius = $glassWindow.FindName("RootShell").CornerRadius.TopLeft;
+    $surface = $glassWindow.FindName("RootShell");
+    if (-not $surface) { $surface = $glassWindow.FindName("CustomRoot"); }
+    if (-not $surface) { $surface = $glassWindow.Content; }
+    if (-not $surface -or -not ($surface -is [System.Windows.Controls.Border])) { return; }
+    $radius = $surface.CornerRadius.TopLeft;
     $size = [System.Numerics.Vector2]::new($state.Glass.Width, $state.Glass.Height);
     $state.Visual.Size = $size;
     $state.Geometry.Size = $size;
@@ -522,13 +562,22 @@ function Add-GlassBackdrop($glassWindow) {
         } catch {
             Write-Verbose "Glass backdrop unavailable: $($_.Exception.Message)";
             Close-GlassBackdrop $sender;
-            $sender.FindName("RootShell").Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#DB182C46");
+            $surface = $sender.FindName("RootShell");
+            if (-not $surface) { $surface = $sender.FindName("CustomRoot"); }
+            if (-not $surface) { $surface = $sender.Content; }
+            if ($surface -is [System.Windows.Controls.Border]) {
+                $converter = [System.Windows.Media.BrushConverter]::new();
+                $surface.Background = $converter.ConvertFromString("#26FFFFFF");
+                $surface.BorderBrush = $converter.ConvertFromString("#FFB8CAD8");
+            }
         }
     });
     $glassWindow.Add_SizeChanged({ param($sender, $eventArgs) Update-GlassGeometry $sender; });
     $glassWindow.Add_DpiChanged({ param($sender, $eventArgs) Update-GlassGeometry $sender; });
     $glassWindow.Add_Closed({ param($sender, $eventArgs) Close-GlassBackdrop $sender; });
 }
+
+
 
 Add-GlassBackdrop $window;
 
@@ -592,6 +641,8 @@ $script:sync = [hashtable]::Synchronized(@{
     WifiGateway   = $null
     RoutesFile    = $script:routesFile
     RoutedIps     = [System.Collections.ArrayList]::Synchronized((New-Object System.Collections.ArrayList))
+    RoutedCidrs   = [System.Collections.ArrayList]::Synchronized((New-Object System.Collections.ArrayList))
+    UnlatchedIps  = [System.Collections.ArrayList]::Synchronized((New-Object System.Collections.ArrayList))
     LatestMatchIp = $null
     LogQueue      = [System.Collections.Queue]::Synchronized((New-Object System.Collections.Queue))
     BenchResult   = $null
@@ -665,7 +716,7 @@ function Select-RoutingMode([string]$mode) {
     $BtnTetherless.Visibility = if ($mode -eq "WiFi") { "Visible" } else { "Collapsed" };
     $activeBg = Set-Brush "#30FFFFFF";
     $activeBd = Set-Brush "#55FFFFFF";
-    $activeFg = Set-Brush "#FFFFFF";
+    $activeFg = Set-Brush "#1D4B62";
     $idleBg   = [System.Windows.Media.Brushes]::Transparent;
     $idleFg   = Set-Brush "#E2E8F0";
 
@@ -744,6 +795,7 @@ function Start-UdpSniffer {
     $script:sync.LatestMatchIp = $null;
     $script:displayedMatchIp = $null;
     $script:sync.RoutedIps.Clear();
+    $script:sync.UnlatchedIps.Clear();
 
     $rs = [runspacefactory]::CreateRunspace();
     $rs.Open();
@@ -753,119 +805,120 @@ function Start-UdpSniffer {
     $ps.Runspace = $rs;
     [void]$ps.AddScript({
         $ErrorActionPreference = "SilentlyContinue";
-        $targetProcs = @("VALORANT-Win64-Shipping", "cs2", "eFootball");
+        $targetProcs = @("VALORANT-Win64-Shipping", "VALORANT", "cs2", "eFootball");
         $ignoredPorts = @{ 53 = $true; 123 = $true; 443 = $true; 1900 = $true; 5353 = $true };
         $privateRegex = "^(127\.|0\.|192\.168\.|10\.|172\.(1[6-9]|2[0-9]|3[0-1])\.|169\.254\.|(22[4-9]|23[0-9]|24[0-9]|25[0-5])\.)";
 
         $sock = $null;
         $buf = New-Object byte[] 65535;
-        $knownPorts = @{};
-        $sync.LogQueue.Enqueue("Sniffer armed on $($sync.UsbIp) (zero-idle-overhead).");
+        $counts = @{};
+        $leakCounts = @{};
+        $gamePorts = @{};
+        $portSw = [System.Diagnostics.Stopwatch]::StartNew();
+        $lastPortRefresh = -1000;
+        $sync.LogQueue.Enqueue("Sniffer armed on $($sync.UsbIp) (continuous, zero-stop).");
 
         try {
             while ($sync.Active) {
-                $pids = Get-Process -Name $targetProcs -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id;
-                if (-not $pids) {
-                    $knownPorts.Clear();
-                    Start-Sleep -Milliseconds 1500;
-                    continue;
-                }
-
-                $gamePorts = @{};
-                $hasNewPort = $false;
-                $endpoints = Get-NetUDPEndpoint -OwningProcess $pids -ErrorAction SilentlyContinue;
-                foreach ($ep in $endpoints) {
-                    if ($ep.LocalPort -gt 0) {
-                        $p = [int]$ep.LocalPort;
-                        $gamePorts[$p] = $true;
-                        if (-not $knownPorts.ContainsKey($p)) { $hasNewPort = $true; }
+                $elapsed = $portSw.ElapsedMilliseconds;
+                if (($elapsed - $lastPortRefresh) -ge 400) {
+                    $lastPortRefresh = $elapsed;
+                    $pids = Get-Process -Name $targetProcs -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id;
+                    $newPorts = @{};
+                    if ($pids) {
+                        $endpoints = Get-NetUDPEndpoint -OwningProcess $pids -ErrorAction SilentlyContinue;
+                        foreach ($ep in $endpoints) {
+                            if ($ep.LocalPort -gt 0) {
+                                $newPorts[[int]$ep.LocalPort] = $true;
+                            }
+                        }
                     }
+                    $gamePorts = $newPorts;
                 }
 
                 if ($gamePorts.Count -eq 0) {
-                    Start-Sleep -Milliseconds 1000;
+                    if ($sock) { try { $sock.Close(); $sock.Dispose(); } catch {} $sock = $null; }
+                    Start-Sleep -Milliseconds 350;
                     continue;
                 }
 
-                if ($sync.RoutedIps.Count -gt 0 -and -not $hasNewPort) {
-                    Start-Sleep -Milliseconds 2500;
-                    continue;
-                }
-
-                try {
-                    $sock = New-Object System.Net.Sockets.Socket(
-                        [System.Net.Sockets.AddressFamily]::InterNetwork,
-                        [System.Net.Sockets.SocketType]::Raw,
-                        [System.Net.Sockets.ProtocolType]::IP
-                    );
-                    $sock.Bind((New-Object System.Net.IPEndPoint([System.Net.IPAddress]::Parse($sync.UsbIp), 0)));
-                    $sock.SetSocketOption([System.Net.Sockets.SocketOptionLevel]::IP, [System.Net.Sockets.SocketOptionName]::HeaderIncluded, $true);
-                    $inBytes = [byte[]](1, 0, 0, 0);
-                    $outBytes = [byte[]](0, 0, 0, 0);
-                    [void]$sock.IOControl([System.Net.Sockets.IOControlCode]::ReceiveAll, $inBytes, $outBytes);
-                    $sock.ReceiveTimeout = 50;
-                } catch {
-                    $sync.LogQueue.Enqueue("ERROR: Raw sniffer failed ($($_.Exception.Message)).");
-                    if ($sock) { try { $sock.Dispose(); } catch {} $sock = $null; }
-                    Start-Sleep -Milliseconds 2000;
-                    continue;
-                }
-
-                $counts = @{};
-                $sw = [System.Diagnostics.Stopwatch]::StartNew();
-                while ($sync.Active -and $sw.ElapsedMilliseconds -lt 450) {
+                if (-not $sock) {
                     try {
-                        $len = $sock.Receive($buf, 0, $buf.Length, [System.Net.Sockets.SocketFlags]::None);
-                        if ($len -lt 28) { continue; }
-                        if (($buf[0] -shr 4) -ne 4) { continue; }
-                        $ihl = ($buf[0] -band 0x0F) * 4;
-                        if ($ihl -lt 20 -or $len -lt ($ihl + 8)) { continue; }
-                        if ($buf[9] -ne 17) { continue; }
-
-                        $srcIp = "$($buf[12]).$($buf[13]).$($buf[14]).$($buf[15])";
-                        $dstIp = "$($buf[16]).$($buf[17]).$($buf[18]).$($buf[19])";
-                        $srcPort = ([int]$buf[$ihl] -shl 8) -bor [int]$buf[$ihl + 1];
-                        $dstPort = ([int]$buf[$ihl + 2] -shl 8) -bor [int]$buf[$ihl + 3];
-
-                        $remoteIp = $null;
-                        $remotePort = 0;
-                        if ($srcIp -eq $sync.UsbIp -and $gamePorts.ContainsKey($srcPort)) {
-                            $remoteIp = $dstIp; $remotePort = $dstPort;
-                        } elseif ($dstIp -eq $sync.UsbIp -and $gamePorts.ContainsKey($dstPort)) {
-                            $remoteIp = $srcIp; $remotePort = $srcPort;
-                        } else {
-                            continue;
-                        }
-
-                        if ($ignoredPorts.ContainsKey($remotePort) -or ($remoteIp -match $privateRegex)) { continue; }
-                        $counts[$remoteIp] = if ($counts.ContainsKey($remoteIp)) { $counts[$remoteIp] + 1 } else { 1 };
-                    } catch [System.Net.Sockets.SocketException] {}
-                }
-
-                if ($sock) { try { $sock.Close(); $sock.Dispose(); } catch {} $sock = $null; }
-
-                $boundThisPass = $false;
-                foreach ($kv in $counts.GetEnumerator()) {
-                    $ip = $kv.Key;
-                    if ($kv.Value -ge 10 -and -not $sync.RoutedIps.Contains($ip)) {
-                        try {
-                            New-NetRoute -DestinationPrefix "$ip/32" -InterfaceIndex $sync.WifiIndex -NextHop $sync.WifiGateway -RouteMetric 1 -PolicyStore ActiveStore -ErrorAction Stop | Out-Null;
-                            [void]$sync.RoutedIps.Add($ip);
-                            Add-Content -Path $sync.RoutesFile -Value $ip -ErrorAction SilentlyContinue;
-                            $sync.LatestMatchIp = $ip;
-                            $boundThisPass = $true;
-                            $sync.LogQueue.Enqueue("Match Server: $ip ($($kv.Value) pkts) -> Wi-Fi (metric 6).");
-                        } catch {
-                            $sync.LogQueue.Enqueue("ERROR adding route for ${ip}: $($_.Exception.Message)");
-                        }
+                        $sock = New-Object System.Net.Sockets.Socket(
+                            [System.Net.Sockets.AddressFamily]::InterNetwork,
+                            [System.Net.Sockets.SocketType]::Raw,
+                            [System.Net.Sockets.ProtocolType]::IP
+                        );
+                        $sock.Bind((New-Object System.Net.IPEndPoint([System.Net.IPAddress]::Parse($sync.UsbIp), 0)));
+                        $sock.SetSocketOption([System.Net.Sockets.SocketOptionLevel]::IP, [System.Net.Sockets.SocketOptionName]::HeaderIncluded, $true);
+                        $inBytes = [byte[]](1, 0, 0, 0);
+                        $outBytes = [byte[]](0, 0, 0, 0);
+                        [void]$sock.IOControl([System.Net.Sockets.IOControlCode]::ReceiveAll, $inBytes, $outBytes);
+                        $sock.ReceiveTimeout = 50;
+                    } catch {
+                        $sync.LogQueue.Enqueue("ERROR: Raw sniffer failed ($($_.Exception.Message)).");
+                        if ($sock) { try { $sock.Dispose(); } catch {} $sock = $null; }
+                        Start-Sleep -Milliseconds 1500;
+                        continue;
                     }
                 }
 
-                if ($boundThisPass) {
-                    foreach ($p in $gamePorts.Keys) { $knownPorts[$p] = $true; }
-                }
+                try {
+                    $len = $sock.Receive($buf, 0, $buf.Length, [System.Net.Sockets.SocketFlags]::None);
+                    if ($len -lt 28) { continue; }
+                    if (($buf[0] -shr 4) -ne 4) { continue; }
+                    $ihl = ($buf[0] -band 0x0F) * 4;
+                    if ($ihl -lt 20 -or $len -lt ($ihl + 8)) { continue; }
+                    if ($buf[9] -ne 17) { continue; }
 
-                Start-Sleep -Milliseconds 350;
+                    $srcIp = "$($buf[12]).$($buf[13]).$($buf[14]).$($buf[15])";
+                    $dstIp = "$($buf[16]).$($buf[17]).$($buf[18]).$($buf[19])";
+                    $srcPort = ([int]$buf[$ihl] -shl 8) -bor [int]$buf[$ihl + 1];
+                    $dstPort = ([int]$buf[$ihl + 2] -shl 8) -bor [int]$buf[$ihl + 3];
+
+                    $remoteIp = $null;
+                    $remotePort = 0;
+                    if ($srcIp -eq $sync.UsbIp -and $gamePorts.ContainsKey($srcPort)) {
+                        $remoteIp = $dstIp; $remotePort = $dstPort;
+                    } elseif ($dstIp -eq $sync.UsbIp -and $gamePorts.ContainsKey($dstPort)) {
+                        $remoteIp = $srcIp; $remotePort = $srcPort;
+                    } else {
+                        continue;
+                    }
+
+                    if ($ignoredPorts.ContainsKey($remotePort) -or ($remoteIp -match $privateRegex)) { continue; }
+
+                    if (-not $sync.RoutedIps.Contains($remoteIp)) {
+                        $c = if ($counts.ContainsKey($remoteIp)) { $counts[$remoteIp] + 1 } else { 1 };
+                        $counts[$remoteIp] = $c;
+                        if ($c -ge 2) {
+                            try {
+                                New-NetRoute -DestinationPrefix "$remoteIp/32" -InterfaceIndex $sync.WifiIndex -NextHop $sync.WifiGateway -RouteMetric 1 -PolicyStore ActiveStore -ErrorAction Stop | Out-Null;
+                                [void]$sync.RoutedIps.Add($remoteIp);
+                                Add-Content -Path $sync.RoutesFile -Value $remoteIp -ErrorAction SilentlyContinue;
+                                $sync.LatestMatchIp = $remoteIp;
+                                $sync.LogQueue.Enqueue("Match Server: $remoteIp ($c pkts) -> Wi-Fi (metric 6).");
+                            } catch {
+                                if ($_.Exception.Message -match "exists|already") {
+                                    [void]$sync.RoutedIps.Add($remoteIp);
+                                } else {
+                                    $sync.LogQueue.Enqueue("ERROR adding route for ${remoteIp}: $($_.Exception.Message)");
+                                }
+                            }
+                        }
+                    } elseif (-not $sync.UnlatchedIps.Contains($remoteIp)) {
+                        $lc = if ($leakCounts.ContainsKey($remoteIp)) { $leakCounts[$remoteIp] + 1 } else { 1 };
+                        $leakCounts[$remoteIp] = $lc;
+                        if ($lc -eq 8) {
+                            try {
+                                netsh.exe advfirewall firewall add rule name="AetherRoute_Unlatch_$remoteIp" dir=out action=block protocol=UDP localip=$($sync.UsbIp) remoteip=$remoteIp | Out-Null;
+                                [void]$sync.UnlatchedIps.Add($remoteIp);
+                                Add-Content -Path $sync.RoutesFile -Value "FW:$remoteIp" -ErrorAction SilentlyContinue;
+                                $sync.LogQueue.Enqueue("Unlatched Mobile UDP flow for $remoteIp -> forcing Wi-Fi.");
+                            } catch {}
+                        }
+                    }
+                } catch [System.Net.Sockets.SocketException] {}
             }
         } finally {
             if ($sock) { try { $sock.Close(); $sock.Dispose(); } catch {} }
@@ -979,18 +1032,31 @@ function Restore-Network {
     }
 
     $ipsToRemove = @();
-    foreach ($ip in $script:sync.RoutedIps) { $ipsToRemove += $ip; }
+    $unlatchedToRemove = @();
+    foreach ($ip in $script:sync.RoutedIps) { if ($ip) { $ipsToRemove += $ip; } }
+    foreach ($cidr in $script:sync.RoutedCidrs) { if ($cidr) { $ipsToRemove += $cidr; } }
+    foreach ($uip in $script:sync.UnlatchedIps) { if ($uip) { $unlatchedToRemove += $uip; } }
     if (Test-Path -LiteralPath $script:routesFile) {
         $fileIps = Get-Content -LiteralPath $script:routesFile -ErrorAction SilentlyContinue;
-        foreach ($ip in $fileIps) {
-            if ($ip -and ($ipsToRemove -notcontains $ip)) { $ipsToRemove += $ip; }
+        foreach ($entry in $fileIps) {
+            if (-not $entry) { continue; }
+            if ($entry -match '^FW:(.+)$') {
+                if ($unlatchedToRemove -notcontains $Matches[1]) { $unlatchedToRemove += $Matches[1]; }
+            } elseif ($ipsToRemove -notcontains $entry) {
+                $ipsToRemove += $entry;
+            }
         }
         Remove-Item -LiteralPath $script:routesFile -Force -ErrorAction SilentlyContinue;
     }
 
+    foreach ($uip in $unlatchedToRemove) {
+        netsh.exe advfirewall firewall delete rule name="AetherRoute_Unlatch_$uip" | Out-Null;
+    }
+
     if ($script:wifiIndex) {
-        foreach ($ip in $ipsToRemove) {
-            Remove-NetRoute -DestinationPrefix "$ip/32" -InterfaceIndex $script:wifiIndex -Confirm:$false -ErrorAction SilentlyContinue | Out-Null;
+        foreach ($entry in $ipsToRemove) {
+            $prefix = if ($entry -match '/') { $entry } else { "$entry/32" };
+            Remove-NetRoute -DestinationPrefix $prefix -InterfaceIndex $script:wifiIndex -Confirm:$false -ErrorAction SilentlyContinue | Out-Null;
         }
         Set-NetRoute -InterfaceIndex $script:wifiIndex -DestinationPrefix "0.0.0.0/0" -RouteMetric 0 -ErrorAction SilentlyContinue | Out-Null;
         Set-NetIPInterface -InterfaceIndex $script:wifiIndex -AutomaticMetric Enabled -ErrorAction SilentlyContinue | Out-Null;
@@ -1000,6 +1066,8 @@ function Restore-Network {
         Set-NetIPInterface -InterfaceIndex $script:usbIndex -AutomaticMetric Enabled -ErrorAction SilentlyContinue | Out-Null;
     }
     $script:sync.RoutedIps.Clear();
+    $script:sync.RoutedCidrs.Clear();
+    $script:sync.UnlatchedIps.Clear();
     $script:sync.LatestMatchIp = $null;
     $script:displayedMatchIp = $null;
 
@@ -1038,7 +1106,7 @@ function Restore-Network {
         $BtnActivate.IsEnabled = $true;
         $BtnActivate.Content = "RETRY DNS RESTORE";
         $LockStatus.Text = "ACTIVE • Wi-Fi DNS restore failed; retry";
-        $LockStatus.Foreground = Set-Brush "#FDE68A";
+        $LockStatus.Foreground = Set-Brush "#8A5A11";
         $StatusDot.Fill = Set-Brush "#FF453A";
         Log "Warning: routes, QoS, WLAN tuning, and UDP sniffing were cleaned up, but local DNS and its watchdog remain active until DNS restoration succeeds.";
     }
@@ -1049,8 +1117,12 @@ $TitleBar.Add_MouseLeftButtonDown({ $window.DragMove(); });
 
 $restoreAction = {
     $window.ShowInTaskbar = $true;
+    $window.Show();
     $window.WindowState = 'Normal';
+    [void]$window.Activate();
     $notifyIcon.Visible = $false;
+    $state = $window.Tag;
+    if ($state -and $state.Glass) { $state.Glass.Sync(); }
 };
 $menuShow.Add_Click($restoreAction);
 $notifyIcon.Add_DoubleClick($restoreAction);
@@ -1073,10 +1145,17 @@ $menuExit.Add_Click($exitClean);
 $BtnDotClose.Add_Click($exitClean);
 $BtnClose.Add_Click($exitClean);
 
-$BtnDotMin.Add_Click({
-    $window.ShowInTaskbar = $false;
-    $window.WindowState = 'Minimized';
+$minimizeToTray = {
     $notifyIcon.Visible = $true;
+    $window.Hide();
+    $state = $window.Tag;
+    if ($state -and $state.Glass) { $state.Glass.Sync(); }
+};
+$BtnDotMin.Add_Click($minimizeToTray);
+$window.Add_StateChanged({
+    if ($window.WindowState -eq 'Minimized') {
+        & $minimizeToTray;
+    }
 });
 $BtnDotBench.Add_Click({ Start-LinkBenchmark; });
 $BtnHelpPrompt.Add_Click({ Show-AppHelpDialog; });
@@ -1239,7 +1318,7 @@ MY QUESTION OR ISSUE:
         WindowStartupLocation="CenterOwner" WindowStyle="None" ResizeMode="CanResize"
         AllowsTransparency="True" Background="Transparent" Foreground="#F8FAFC"
         FontFamily="Segoe UI" ShowInTaskbar="False">
-    <Border CornerRadius="18" Background="#111827" BorderBrush="#4EFFFFFF" BorderThickness="1"
+    <Border x:Name="HelpRoot" CornerRadius="28" Background="#24FFFFFF" BorderBrush="#FFABC7D8" BorderThickness="1.2"
             Padding="18">
         <Grid>
             <Grid.RowDefinitions>
@@ -1256,8 +1335,8 @@ MY QUESTION OR ISSUE:
             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel>
                     <TextBlock Text="Quick guide" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                    <Border Background="#1FFFFFFF" BorderBrush="#33FFFFFF" BorderThickness="1"
-                            CornerRadius="10" Padding="10" Margin="0,0,0,8">
+                    <Border Background="#FFEEF4F8" BorderBrush="#FFCDDCE6" BorderThickness="1"
+                            CornerRadius="16" Padding="12" Margin="0,0,0,10">
                         <StackPanel>
                             <TextBlock Text="Split Route · tethered" FontWeight="SemiBold" Foreground="#7DD3FC"/>
                             <TextBlock Text="Needs Wi-Fi and Ethernet/USB. USB is the default route; detected UDP game-server IPs for Valorant, CS2, and eFootball are routed through Wi-Fi." TextWrapping="Wrap" Margin="0,2,0,8"/>
@@ -1265,8 +1344,8 @@ MY QUESTION OR ISSUE:
                             <TextBlock Text="Wi-Fi stays the normal connection. Optional relay sends selected TCP hostnames through Render or Cloudflare. It does not set a Windows proxy and does not tunnel UDP." TextWrapping="Wrap" Margin="0,2,0,8"/>
                             <TextBlock Text="Ethernet Only" FontWeight="SemiBold" Foreground="#7DD3FC"/>
                             <TextBlock Text="Uses Ethernet/USB as the normal internet route." TextWrapping="Wrap" Margin="0,2,0,8"/>
-                            <Border Background="#33F59E0B" BorderBrush="#88FBBF24" BorderThickness="1" CornerRadius="7" Padding="8">
-                                <TextBlock Text="Voice warning: Tetherless relay only carries TCP. Valorant voice uses UDP and remains on Wi-Fi in Wi-Fi Only mode; this relay cannot fix blocked Wi-Fi voice. Split Route may carry game UDP over Wi-Fi, but voice is not guaranteed." TextWrapping="Wrap" Foreground="#FEF3C7"/>
+                            <Border Background="#FFFFF3D3" BorderBrush="#FFF0CA69" BorderThickness="1" CornerRadius="12" Padding="9">
+                                <TextBlock Text="Voice warning: Tetherless relay only carries TCP. Valorant voice uses UDP and remains on Wi-Fi in Wi-Fi Only mode; this relay cannot fix blocked Wi-Fi voice. Split Route may carry game UDP over Wi-Fi, but voice is not guaranteed." TextWrapping="Wrap" Foreground="#7A4C11"/>
                             </Border>
                         </StackPanel>
                     </Border>
@@ -1274,7 +1353,7 @@ MY QUESTION OR ISSUE:
                                FontWeight="SemiBold" Margin="0,2,0,6"/>
                     <TextBox x:Name="HelpPromptText" Height="280" IsReadOnly="True" AcceptsReturn="True"
                              TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                             Background="#0B1220" Foreground="#E2E8F0" BorderBrush="#55657A"
+                             Background="#26FFFFFF" Foreground="#F8FAFC" BorderBrush="#55FFFFFF"
                              Padding="10" FontFamily="Consolas" FontSize="11"/>
                 </StackPanel>
             </ScrollViewer>
@@ -1287,9 +1366,9 @@ MY QUESTION OR ISSUE:
                            VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0"/>
                 <StackPanel Grid.Column="1" Orientation="Horizontal">
                     <Button x:Name="HelpCopyButton" Content="Copy full prompt" Padding="12,6" Margin="0,0,7,0"
-                            Background="#197EAE" Foreground="White" BorderBrush="#3387C8"/>
+                            Background="#2C38BDF8" Foreground="#E0F2FE" BorderBrush="#6638BDF8"/>
                     <Button x:Name="HelpCloseButton" Content="Close" Padding="12,6"
-                            Background="#293548" Foreground="White" BorderBrush="#55657A"/>
+                            Background="#16FFFFFF" Foreground="#F8FAFC" BorderBrush="#55FFFFFF"/>
                 </StackPanel>
             </Grid>
         </Grid>
@@ -1300,6 +1379,12 @@ MY QUESTION OR ISSUE:
     $script:appHelpDialog = $helpWindow;
     $script:appHelpPrompt = $prompt.Trim();
     $helpWindow.FindName("HelpPromptText").Text = $script:appHelpPrompt;
+    $helpWindow.FindName("HelpPromptText").Style = $window.Resources["GlassTextBox"];
+    $helpWindow.FindName("HelpCopyButton").Style = $window.Resources["PrimaryGlassBtn"];
+    $helpWindow.FindName("HelpCloseButton").Style = $window.Resources["GlassRectBtn"];
+    $helpWindow.FindName("HelpCloseTop").Style = $window.Resources["GlassRectBtn"];
+    Add-GlassBackdrop $helpWindow;
+    
     $helpWindow.FindName("HelpCopyButton").Add_Click({
         try {
             [System.Windows.Clipboard]::SetText($script:appHelpPrompt);
@@ -1325,7 +1410,7 @@ function Show-CustomDomainsDialog {
         Title="Add game domains" Width="570" Height="550" WindowStartupLocation="CenterOwner"
         WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="Transparent"
         Foreground="#F8FAFC" FontFamily="Segoe UI" ShowInTaskbar="False">
-    <Border x:Name="CustomRoot" CornerRadius="20" Background="#101827" BorderBrush="#4EFFFFFF"
+    <Border x:Name="CustomRoot" CornerRadius="28" Background="#24FFFFFF" BorderBrush="#FFABC7D8"
             BorderThickness="1.2" Padding="16">
         <Grid>
             <Grid.RowDefinitions>
@@ -1345,11 +1430,11 @@ function Show-CustomDomainsDialog {
                 </StackPanel>
             </Grid>
             <TextBlock Grid.Row="1" Text="Enter a game name, copy the prompt to your AI agent, then paste its hostname list below."
-                       TextWrapping="Wrap" Foreground="#CBD5E1" Margin="0,3,0,10"/>
+                       TextWrapping="Wrap" Foreground="#E2E8F0" Margin="0,3,0,10"/>
             <StackPanel Grid.Row="2" Margin="0,0,0,8">
                 <TextBlock Text="Game name" Margin="0,0,0,3"/>
-                <TextBox x:Name="CustomGameName" Padding="8,6" Background="#1C2637" Foreground="White"
-                         BorderBrush="#55657A"/>
+                <TextBox x:Name="CustomGameName" Padding="10,8" Background="#26FFFFFF" Foreground="#FFFFFF"
+                         BorderBrush="#55FFFFFF"/>
             </StackPanel>
             <Grid Grid.Row="3">
                 <Grid.RowDefinitions>
@@ -1365,8 +1450,8 @@ function Show-CustomDomainsDialog {
                     <Button x:Name="CustomCopyPrompt" Grid.Column="1" Content="Copy AI prompt" Padding="10,4"/>
                 </Grid>
                 <TextBox x:Name="CustomRelayDomains" Grid.Row="1" AcceptsReturn="True" TextWrapping="NoWrap"
-                         VerticalScrollBarVisibility="Auto" Padding="8,6" Background="#1C2637"
-                         Foreground="White" BorderBrush="#55657A" FontFamily="Consolas"/>
+                         VerticalScrollBarVisibility="Auto" Padding="10,8" Background="#26FFFFFF"
+                         Foreground="#FFFFFF" BorderBrush="#55FFFFFF" FontFamily="Consolas"/>
             </Grid>
             <StackPanel Grid.Row="4" Margin="0,8,0,6">
                 <TextBlock Text="One hostname per line. Small TCP services use Render first; patch/CDN hosts stay direct. UDP voice stays direct."
@@ -1385,10 +1470,13 @@ function Show-CustomDomainsDialog {
     $dialog.Owner = $window;
     $script:customDomainsDialog.FindName("CustomGameName").Text = "";
     $script:customDomainsDialog.FindName("CustomRelayDomains").Text = if ([IO.File]::Exists($script:customDomainsPath)) { [IO.File]::ReadAllText($script:customDomainsPath) } else { "" };
+    $script:customDomainsDialog.FindName("CustomGameName").Style = $window.Resources["GlassTextBox"];
+    $script:customDomainsDialog.FindName("CustomRelayDomains").Style = $window.Resources["GlassTextBox"];
     foreach ($name in @("CustomCopyPrompt", "CustomDomainsCancel")) {
         $script:customDomainsDialog.FindName($name).Style = $window.Resources["GlassRectBtn"];
     }
     $script:customDomainsDialog.FindName("CustomDomainsSave").Style = $window.Resources["PrimaryGlassBtn"];
+    Add-GlassBackdrop $dialog;
     $script:customDomainsDialog.FindName("CustomDomainsSave").Background = $BtnActivate.Background;
     $script:customDomainsDialog.FindName("CustomDomainsSave").BorderBrush = $BtnActivate.BorderBrush;
     $script:customDomainsDialog.FindName("CustomDialogMark").Source = $window.Resources["AetherMark"];
@@ -1420,7 +1508,7 @@ function Show-CustomDomainsDialog {
             $issue.Text = $_.Exception.GetBaseException().Message;
         }
     });
-    Add-GlassBackdrop $dialog;
+
     [void]$dialog.ShowDialog();
     $script:customDomainsDialog = $null;
 }
@@ -1667,7 +1755,7 @@ function New-RenderGuideWindow {
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Relay setup" Width="700" Height="472" WindowStartupLocation="CenterOwner"
         WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="Transparent" ShowInTaskbar="False">
-    <Border x:Name="RootShell" CornerRadius="22" Background="#0DFFFFFF" BorderBrush="#4EFFFFFF" BorderThickness="1.2" Padding="22,18,22,20">
+    <Border x:Name="RootShell" CornerRadius="30" Background="Transparent" BorderBrush="#55FFFFFF" BorderThickness="1.2" Padding="24,20,24,22">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
@@ -1684,15 +1772,15 @@ function New-RenderGuideWindow {
                                FontWeight="SemiBold" VerticalAlignment="Center"/>
                 </StackPanel>
             </Grid>
-            <Border Grid.Row="1" Background="#14FFFFFF" BorderBrush="#3EFFFFFF" BorderThickness="1" CornerRadius="16" Padding="18,15">
+            <Border Grid.Row="1" Background="#14FFFFFF" BorderBrush="#62FFFFFF" BorderThickness="1" CornerRadius="23" Padding="20,17">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel TextBlock.FontFamily="Segoe UI">
                     <TextBlock Text="Render-first for Riot · Cloudflare-only host list for Steam" Foreground="#A7F3D0" FontSize="12" Margin="0,0,0,5"/>
                     <TextBlock x:Name="GuideProgress" Foreground="#7DD3FC" FontSize="12" Margin="0,0,0,9"/>
                     <TextBlock x:Name="GuideTitle" Foreground="#FFFFFF" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,9"/>
                     <TextBlock x:Name="GuideBody" Foreground="#F8FAFC" FontSize="14" TextWrapping="Wrap" LineHeight="21"/>
-                    <Border x:Name="GuideImageFrame" Visibility="Collapsed" Background="#14FFFFFF"
-                            BorderBrush="#3EFFFFFF" BorderThickness="1" CornerRadius="8" Padding="6" Margin="0,12,0,0">
+                    <Border x:Name="GuideImageFrame" Visibility="Collapsed" Background="#20FFFFFF"
+                            BorderBrush="#62FFFFFF" BorderThickness="1" CornerRadius="14" Padding="8" Margin="0,12,0,0">
                         <Image x:Name="GuideImage" Stretch="Uniform" AutomationProperties.Name="Render setup fields"/>
                     </Border>
                     <StackPanel x:Name="GuideRepoActions" Orientation="Horizontal" Margin="0,12,0,0">
@@ -1712,6 +1800,7 @@ function New-RenderGuideWindow {
 </Window>
 '@);
     $guide.Owner = $window;
+    Add-GlassBackdrop $guide;
     $guide.FindName("GuideMark").Source = $window.Resources["AetherMark"];
     $guide.FindName("GuideClose").Style = $window.Resources["TrafficDotBtn"];
     foreach ($name in @("GuideCopyRepo", "GuideLink", "GuideBack")) {
@@ -1721,7 +1810,7 @@ function New-RenderGuideWindow {
     $next.Style = $window.Resources["PrimaryGlassBtn"];
     $next.Background = $BtnActivate.Background;
     $next.BorderBrush = $BtnActivate.BorderBrush;
-    Add-GlassBackdrop $guide;
+    
     return $guide;
 }
 
@@ -1910,10 +1999,14 @@ if (`$DnsStateFile -and (Test-Path `$DnsStateFile)) {
     } catch {}
 }
 if (`$RoutesFile -and (Test-Path `$RoutesFile)) {
-    `$ips = Get-Content -Path `$RoutesFile -ErrorAction SilentlyContinue
-    foreach (`$ip in `$ips) {
-        if (`$ip -and `$WifiIndex -gt 0) {
-            Remove-NetRoute -DestinationPrefix "`$ip/32" -InterfaceIndex `$WifiIndex -Confirm:`$false -ErrorAction SilentlyContinue | Out-Null
+    `$entries = Get-Content -Path `$RoutesFile -ErrorAction SilentlyContinue
+    foreach (`$entry in `$entries) {
+        if (-not `$entry) { continue }
+        if (`$entry -match '^FW:(.+)$') {
+            netsh.exe advfirewall firewall delete rule name="AetherRoute_Unlatch_`$(`$Matches[1])" | Out-Null
+        } elseif (`$WifiIndex -gt 0) {
+            `$prefix = if (`$entry -match '/') { `$entry } else { "`$entry/32" }
+            Remove-NetRoute -DestinationPrefix `$prefix -InterfaceIndex `$WifiIndex -Confirm:`$false -ErrorAction SilentlyContinue | Out-Null
         }
     }
     Remove-Item -Path `$RoutesFile -Force -ErrorAction SilentlyContinue
@@ -1943,12 +2036,30 @@ Remove-Item `$MyInvocation.MyCommand.Path -Force -ErrorAction SilentlyContinue
 
         $result.NeedsRestore = $true;
         Remove-Item -LiteralPath $routesFile -Force -ErrorAction SilentlyContinue;
+        $sync.RoutedCidrs.Clear();
         if ($mode -eq "Split") {
             $sync.LogQueue.Enqueue("Split Route: USB Default=25, Wi-Fi Default=505, Game /32=6...");
             Set-NetIPInterface -InterfaceIndex $script:wifiIndex -InterfaceMetric 5 -ErrorAction Stop | Out-Null;
             Set-NetRoute -InterfaceIndex $script:wifiIndex -DestinationPrefix "0.0.0.0/0" -RouteMetric 500 -ErrorAction Stop | Out-Null;
             Set-NetIPInterface -InterfaceIndex $script:usbIndex -InterfaceMetric 20 -ErrorAction Stop | Out-Null;
             Set-NetRoute -InterfaceIndex $script:usbIndex -DestinationPrefix "0.0.0.0/0" -RouteMetric 5 -ErrorAction Stop | Out-Null;
+
+            $riotDirectCidrs = @(
+                "162.249.72.0/21", "104.160.131.0/24", "104.160.136.0/24",
+                "104.160.141.0/24", "104.160.142.0/24", "104.160.143.0/24",
+                "192.207.0.0/24", "43.229.64.0/22", "45.7.36.0/22",
+                "103.240.226.0/23", "151.106.248.0/22", "185.40.64.0/22"
+            );
+            $preOk = 0;
+            foreach ($cidr in $riotDirectCidrs) {
+                try {
+                    New-NetRoute -DestinationPrefix $cidr -InterfaceIndex $script:wifiIndex -NextHop $script:wifiGateway -RouteMetric 1 -PolicyStore ActiveStore -ErrorAction Stop | Out-Null;
+                    [void]$sync.RoutedCidrs.Add($cidr);
+                    Add-Content -Path $routesFile -Value $cidr -ErrorAction SilentlyContinue;
+                    $preOk++;
+                } catch {}
+            }
+            $sync.LogQueue.Enqueue("Pre-routed $preOk/$($riotDirectCidrs.Count) Riot Direct game CIDRs -> Wi-Fi.");
         } elseif ($mode -eq "WiFi") {
             $sync.LogQueue.Enqueue("Wi-Fi Only: Prioritizing Wi-Fi (metric 10)...");
             Set-NetIPInterface -InterfaceIndex $script:wifiIndex -InterfaceMetric 5 -ErrorAction Stop | Out-Null;
@@ -2103,13 +2214,13 @@ function Complete-RoutingActivation {
     if ($mode -eq "Split") {
         Start-UdpSniffer;
         $LockStatus.Text = "ACTIVE • Sniffing Game UDP...";
-        $LockStatus.Foreground = Set-Brush "#FDE68A";
+        $LockStatus.Foreground = Set-Brush "#8A5A11";
     } elseif ($mode -eq "WiFi") {
         $LockStatus.Text = if ($script:transparentRelay) { "ACTIVE • Transparent relay ready" } else { "ACTIVE • Wi-Fi Only Mode" };
-        $LockStatus.Foreground = Set-Brush "#A7F3D0";
+        $LockStatus.Foreground = Set-Brush "#176B52";
     } else {
         $LockStatus.Text = "ACTIVE • Ethernet/USB Only Mode";
-        $LockStatus.Foreground = Set-Brush "#A7F3D0";
+        $LockStatus.Foreground = Set-Brush "#176B52";
     }
 }
 
@@ -2129,7 +2240,7 @@ $timer.Add_Tick({
     if ($script:isActive -and $script:selectedMode -eq "Split" -and $script:sync.LatestMatchIp -and $script:sync.LatestMatchIp -ne $script:displayedMatchIp) {
         $script:displayedMatchIp = $script:sync.LatestMatchIp;
         $LockStatus.Text = "BOUND • $($script:sync.LatestMatchIp) (Wi-Fi metric 6)";
-        $LockStatus.Foreground = Set-Brush "#A7F3D0";
+        $LockStatus.Foreground = Set-Brush "#176B52";
     }
     if ($script:benchHandle -and $script:benchHandle.IsCompleted) {
         try { [void]$script:benchPs.EndInvoke($script:benchHandle); } catch {}
